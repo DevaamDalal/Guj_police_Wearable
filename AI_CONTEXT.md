@@ -10,10 +10,11 @@ touchscreen, logs to SD card, and transmits over BLE to the "Spandan" mobile app
 
 ## Current State
 
-- **Firmware stage:** 7 v3.1 (boot supervision, I2C bus clear, sensor retry, boot/loop watchdog)
-- **Git tag:** `stage7-v3.1-boot-supervision`
-- **What works:** Display, touch, UI (4 screens: watch face, vitals, system, settings), screen timeout / touch wake, status icons (SD dot, contact line), settings buttons on release with 20px drag filter, SD queue in PSRAM (~16 KB internal heap saved), SD logging + SYSLOG.TXT, RTC, HR/SpO2 algorithm with FIFO gate, BLE to app with offline buffer replay & corruption validation, inbound TIME sync & AUTH handling, boot supervision & watchdog
-- **What's next:** On-device verification of stage 7 v3.1 (stuck boot test after closing Serial Monitor) → Power management (Step G) & hardware verification (AUTH token value, CSE time sync test, RTC backup cell)
+- **Timeline:** Work prior to Stage 7 / Phase-I report was **before FYP** (6th semester); everything we are doing now (Stage 7+ ESP32-S3 AMOLED, dual I2C, field deployment) is for the **Final Year Project (FYP)**.
+- **Firmware stage:** 7 v3.2 (dual I2C bus, display always on, display rotation setting)
+- **Git tag:** `stage7-v3.2-dual-i2c`
+- **What works:** Display, UI (4 screens: watch face, vitals, system, settings), `SCREEN_ALWAYS_ON` & `DISPLAY_ROTATION_DEG`, status icons (SD dot, contact line), settings buttons on release with 20px drag filter, SD queue in PSRAM (~16 KB internal heap saved), SD logging + SYSLOG.TXT, RTC, HR/SpO2 algorithm with FIFO gate, BLE to app with offline buffer replay & corruption validation, inbound TIME sync & AUTH handling, boot supervision & watchdog, dual I2C separation (Bus 0 GPIO 47/48 onboard, Bus 1 GPIO 1/2 external)
+- **What's next:** Move MAX30102 & GY-906 SDA/SCL to GPIO 1/2 and flash Stage 7 v3.2; verify stuck-boot test (#12); diagnose touch suspected dead (#13); fix QMI8658 accel scale mismatch (#14: 4096 vs ±4 g) → Power management (Step G, note `SCREEN_ALWAYS_ON` power draw) & hardware verification (AUTH token value, RTC backup cell)
 
 ## Repo Structure
 

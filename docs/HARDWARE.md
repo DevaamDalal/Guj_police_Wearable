@@ -28,8 +28,10 @@
 
 | Function | GPIO | Notes |
 |----------|------|-------|
-| I2C SDA | **47** | Shared: touch, IMU, RTC, MAX30102, MLX90614 |
-| I2C SCL | **48** | Shared: same bus |
+| I2C Bus 0 SDA (onboard) | **47** | Shared onboard (`Wire`): QMI8658 IMU, FT3168 touch, PCF85063 RTC |
+| I2C Bus 0 SCL (onboard) | **48** | Shared onboard (`Wire`): same bus |
+| I2C Bus 1 SDA (external) | **1** | External (`I2Cext`): MAX30102, MLX90614 (GY-906) — moved from 47/48 in Stage 7 v3.2 |
+| I2C Bus 1 SCL (external) | **2** | External (`I2Cext`): same bus (relies on breakout pull-ups; GPIO 1/2 assumed free) |
 | Display QSPI CS | 9 | |
 | Display QSPI CLK | 10 | |
 | Display QSPI D0 | 11 | |
@@ -45,32 +47,43 @@
 | Battery ADC | 4 | Through 1/3 voltage divider |
 | IMU INT | 8 | Unused in firmware |
 
-## I2C Bus (100 kHz)
+## Dual I2C Buses (100 kHz, Stage 7 v3.2+)
+
+### Bus 0 — Onboard (`Wire`, GPIO 47 SDA / GPIO 48 SCL)
+Protected by `g_i2cMux` mutex (shared between sensor loop, LVGL touch task, and RTC calls).
 
 | Device | Address | Notes |
 |--------|---------|-------|
-| MAX30102 (PPG) | `0x57` | External, on SH1.0 connector |
 | QMI8658 (IMU) | `0x6B` | Onboard |
-| MLX90614 (IR temp) | `0x5A` | External, on SH1.0 connector |
 | FT3168 (touch) | `0x38` | Onboard |
 | PCF85063 (RTC) | `0x51` | Onboard |
 
-> **All 5 devices share one I2C bus**, protected by `g_i2cMux` mutex.
-> MLX90614 limits the bus to 100 kHz (its max).
+### Bus 1 — External (`I2Cext`, I2C controller 1, GPIO 1 SDA / GPIO 2 SCL)
+Used only by the `loop()` sensor task — no mutex required. Isolates external breadboard/module wiring from the onboard touch/RTC/IMU bus.
+
+| Device | Address | Notes |
+|--------|---------|-------|
+| MAX30102 (PPG) | `0x57` | External, wired to GPIO 1/2 |
+| MLX90614 / GY-906 (IR temp) | `0x5A` | External, wired to GPIO 1/2 |
+
+> Both buses run at 100 kHz (MLX90614 limits the external bus to 100 kHz; onboard bus 0 can be raised to 400 kHz later).
+> External bus 1 relies on the sensor breakouts' own pull-up resistors.
 
 ## External Sensors (on breadboard)
 
-Connected to the 4-pin SH1.0 I2C connector (GND, 3V3, SDA, SCL):
+Connected to 3V3, GND, and **GPIO 1 (SDA) / GPIO 2 (SCL)** (`I2Cext`, moved from the SH1.0 47/48 connector in Stage 7 v3.2):
 
 1. **MAX30102** — PPG sensor for heart rate and SpO2
    - LED current: 0x19 (~5 mA each)
    - Sample rate: 200 sps, 8× averaging → 25 effective samples/s
    - 18-bit ADC, range 4096 nA
    - No interrupt line used (FIFO polled)
+   - **Wrist vs. finger limitation:** MAX30102 is a reflective finger-clip/fingertip-tuned module; wrist perfusion is significantly weaker and more susceptible to motion and contact-pressure drift. Firmware does not clamp outputs to artificial ranges.
 
 2. **MLX90614 / GY-906** — IR skin & ambient temperature
    - I2C only, max 100 kHz
    - Factory calibrated
+   - **Wrist reading observation:** Wrist logs show MLX90614 object temperature around **34.3–34.6 °C** (normal peripheral wrist skin temp), whereas the pre-FYP 6th-semester report states 36.2–37.5 °C.
 
 ## Known Hardware Quirks
 

@@ -38,17 +38,38 @@
 **Symptom:** The exact authentication token required for `AUTH:<token>` is not yet specified by the CSE app team.
 **Mitigation:** Default token is empty (`""`). In this state, `TIME` sync is accepted whenever the watch clock is untrusted or unset. The token can be set without recompiling via Serial command `A<token>` and is saved in NVS.
 
-### #12 — Stuck boot after Serial Monitor is closed (investigating in 7v3.1)
+### #12 — Stuck boot after Serial Monitor is closed (fix in 7v3.1, test still pending)
 **Severity:** High (intermittent boot hang on host disconnect)
 **Since:** Stage 7 v1 / v2 (observed in v3)
 **Symptom:** When the host Serial Monitor is closed, the host sends DTR/RTS signals triggering an ESP32-S3 USB reset (`ESP_RST_USB`, code 11). The watch reboots and stays stuck showing `--:--` with no HR/SpO2 until the Serial Monitor is opened again.
 **Suspected root cause:** Host reset occurring mid-I2C bus transaction may leave an I2C slave holding SDA low, hanging subsequent I2C transactions in `setup()`.
-**Fix added in Stage 7 v3.1:**
-- `i2cBusClear()` runs prior to `Wire.begin` (9 clock pulses + STOP to release hung SDA/SCL lines).
-- Post-init probe of MAX30102, QMI8658, MLX90614, and RTC with up to 3 retries and automatic bus clearing.
+**Fix added in Stage 7 v3.1 (and updated for dual I2C in v3.2):**
+- `i2cBusClear()` runs prior to `Wire.begin` / `I2Cext.begin` (clock pulses + STOP to release hung SDA/SCL lines on both buses).
+- Post-init probe of MAX30102, QMI8658, MLX90614, and RTC across both buses with up to 3 retries and automatic bus clearing.
 - `RTC_NOINIT` memory records boot stage and failed boot counter to log exact crash/freeze points in SYSLOG.
 - Hardware boot watchdog (25 s, max 3 restarts) and FreeRTOS loop watchdog (`enableLoopWDT`).
-**Pending verification:** Flash Stage 7 v3.1 and test closing Serial Monitor without hanging.
+**Pending verification:** **Still pending** — flash and test closing Serial Monitor without hanging, then check `SYSLOG.TXT`.
+
+### #13 — Touch suspected not working (undiagnosed)
+**Severity:** High (blocks swipe navigation and on-watch settings)
+**Since:** Observed prior to Stage 7 v3.2
+**Symptom:** Touch is suspected dead / unresponsive (`touch NOT FOUND` or no swipe response). With `touch NOT FOUND` the watch face still runs, but page swiping is unavailable.
+**Root cause:** Undiagnosed in Stage 7 v3.2 (not investigated in this build).
+**Workaround:** Stage 7 v3.2 sets `SCREEN_ALWAYS_ON 1` by default so the screen does not require touch-wake, and `DISPLAY_ROTATION_DEG` is configurable in `.ino`.
+
+### #14 — QMI8658 accelerometer scale mismatch (4096 vs ±4 g)
+**Severity:** Medium (reported acceleration magnitude scaled off by 2×)
+**Since:** Always (identified in final-year report review, 2026-12-07)
+**Symptom:** Code divides raw QMI8658 accelerometer counts by `4096` (which corresponds to ±8 g sensitivity), while `CTRL2` is configured as `0x13` (±4 g, where sensitivity is `8192` LSB/g).
+**Fix planned:** Update divisor or `CTRL2` register so sensitivity matches the configured full-scale range. **Not fixed in Stage 7 v3.2.**
+
+### #15 — Report vs. wrist log sensor range differences (Reference Note)
+**Severity:** Info (hardware/physiological characteristic, not a firmware bug)
+**Since:** Recorded 2026-12-07
+**Findings:**
+- The pre-FYP 6th-semester final-year report states: **HR 85–106 bpm**, **SpO2 88–99 %**, **skin temperature 36.2–37.5 °C**.
+- Our actual wrist logs show **MLX90614 object temperature at ~34.3–34.6 °C** (expected lower peripheral wrist skin temperature vs. core/finger).
+- **Policy:** Firmware will **not** clamp outputs to the report ranges; instead, the wrist-vs-finger optical limitation of the MAX30102 and peripheral wrist temperature behaviour are documented.
 
 ### #6 — GPIO42 (AMOLED_EN) polarity unknown
 **Severity:** Low (display works without it)

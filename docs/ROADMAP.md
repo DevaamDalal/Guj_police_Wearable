@@ -1,8 +1,12 @@
 # Roadmap & Status — Spandan Wearable
 
-> **Current stage:** 7 v3.1 (boot supervision & watchdog)
-> **Current tag:** `stage7-v3.1-boot-supervision`
-> **Last updated:** 2026-11-15
+> **Current stage:** 7 v3.2 (dual I2C bus, display always on, display rotation)
+> **Current tag:** `stage7-v3.2-dual-i2c`
+> **Last updated:** 2026-12-07
+
+> **Project Timeline Note (Before FYP vs. Current FYP Work):**
+> - **Before FYP (6th Semester / Phase-I Report, May 2026):** Earlier POC1–POC4 prototypes (ESP32-C6 SuperMini, breadboard/THT PCB, and initial report benchmarks) were completed prior to the Final Year Project.
+> - **Current Work (FYP — Final Year Project):** All current firmware, dual-I2C Waveshare ESP32-S3 AMOLED development (Stage 7+), hardware stabilization, calibration, and multi-department integration work is for the **Final Year Project (FYP)**.
 
 ---
 
@@ -50,6 +54,9 @@
 | `a7855fd` | `stage7-v3-status-icons` | Stage 7 v3: status icons (SD, finger contact), settings buttons on release (#11), replay validation, SD queue in PSRAM |
 | `3fd86f8` | — | docs: Update for stage 7 v3 — Step F complete, #11 fixed, replay line validation, SD queue in PSRAM |
 | `04b91fb` | `stage7-v3.1-boot-supervision` | Stage 7 v3.1: boot supervision (I2C bus clear, sensor retry, boot stage memory, boot + loop watchdog) |
+| `c45c7d1` | — | docs: Update for stage 7 v3.1 — boot supervision, issue #12 (stuck boot), test history |
+| `9d0226d` | — | docs: Add multi-department project report data and replication guide |
+| `66d23d1` | `stage7-v3.2-dual-i2c` | Stage 7 v3.2: dual I2C bus, display always on, display rotation setting |
 
 ---
 
@@ -69,6 +76,7 @@
 | 2026-10-18 | Stage 7 v2 | Syntax checked with stubs; SD event log & buffer logic host-tested. Settings page & screen sleep/wake built |
 | 2026-10-19 | Stage 7 v3 | On-device test (Devaam): phone time sync worked (TIME ACCEPTED), replay worked (202 & 43 pkts), heap after BLE free 64 KB (16 KB internal saved via PSRAM queue). New open issue: stuck boot after Serial Monitor close |
 | 2026-11-15 | Stage 7 v3.1 | Built with I2C bus clear, sensor retry, boot stage logging & watchdog. Pending on-device verification to confirm stuck-boot fix |
+| 2026-12-07 | Stage 7 v3.2 | Dual I2C (`Wire` 47/48 onboard, `I2Cext` 1/2 external), `SCREEN_ALWAYS_ON 1`, `DISPLAY_ROTATION_DEG 0`. Stub syntax checked; not yet flashed. Pending: rewire MAX30102/GY-906 to GPIO 1/2, verify v3.1 stuck-boot (#12), diagnose touch (#13) |
 
 ---
 

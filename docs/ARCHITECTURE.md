@@ -31,7 +31,7 @@
 
 | Mutex | Type | Protects | Held by | Critical Notes |
 |-------|------|----------|---------|----------------|
-| `g_i2cMux` | Binary, **non-recursive** | I2C bus (Wire) | Sensor loop, touch task, RTC calls | ⚠️ **DEADLOCK RISK**: Never call RTC or touch functions while already holding this mutex |
+| `g_i2cMux` | Binary, **non-recursive** | Onboard I2C bus 0 (`Wire`, GPIO 47/48: QMI8658, FT3168 touch, PCF85063 RTC) | Sensor loop, touch task, RTC calls | ⚠️ **DEADLOCK RISK**: Never call RTC or touch functions while already holding this mutex. External bus 1 (`I2Cext`, GPIO 1/2: MAX30102, MLX90614) is single-user (`loop()` only) and requires no mutex. |
 | `g_mux` | Binary | UI data (`g_uiXxx` variables) | Sensor loop (writer), LVGL task (reader) | Reader uses `xSemaphoreTake(..., 0)` (non-blocking try-lock) — sensor loop never waits for display |
 | `lvgl_mux` | Binary | LVGL API calls | LVGL task, UI setter functions | All `lv_*` calls must be inside this lock |
 
@@ -54,16 +54,18 @@
 
 ```
 1. Serial (115200)
-2. Wire.begin(SDA=47, SCL=48, 100kHz)
-3. QMI8658 IMU init
-4. MAX30102 init (LED current, FIFO config)
-5. MLX90614 verify
-6. touch_init()
-7. lcd_lvgl_Init()        ← allocates LVGL draw buffers + creates UI
-8. RTC init (PCF85063)    ← after display (smaller allocation)
-9. sdlog_begin()          ← after display (smaller allocation)
-10. BLE init (if USE_BLE) ← last, consumes ~75 KB internal RAM
-11. Start LVGL task on Core 0
+2. i2cBusClear() + Wire.begin(SDA=47, SCL=48, 100kHz)       ← Bus 0 (onboard)
+3. i2cBusClear() + I2Cext.begin(SDA=1, SCL=2, 100kHz)      ← Bus 1 (external)
+4. QMI8658 IMU init (Bus 0)
+5. MAX30102 init (Bus 1: LED current, FIFO config)
+6. MLX90614 verify (Bus 1)
+7. Sensor probe + retry across both buses
+8. touch_init() (Bus 0)
+9. lcd_lvgl_Init()        ← allocates LVGL draw buffers + creates UI (always-on & rotation applied)
+10. RTC init (PCF85063, Bus 0) ← after display (smaller allocation)
+11. sdlog_begin()          ← after display (smaller allocation)
+12. BLE init (if USE_BLE)  ← last, consumes ~75 KB internal RAM
+13. Start LVGL task on Core 0 + enableLoopWDT()
 ```
 
 > **Order matters!** Display must init before SD and BLE to get the large DMA blocks.
@@ -108,10 +110,13 @@ Guj_police_Wearable.ino
 | Define | Value | Purpose |
 |--------|-------|---------|
 | `BLE_DEVICE_NAME` | `"SVNIT_CRL_60"` | BLE advertised name (change per unit, keep `SVNIT_CRL_` prefix) |
-| `FW_LABEL` | `"stage 6 v0 (BLE)"` | Boot banner label |
+| `FW_LABEL` | `"stage 7 v3.2 (...)"` | Boot banner label |
 | `USE_BLE` | `1` | Enable/disable BLE stack |
 | `MAX_GATE_NEW_SAMPLE` | `1` | Gate algorithm on new FIFO samples |
 | `SPO2_MIN_WINDOW_SAMPLES` | `50` | Min samples before SpO2 calculation |
 | `LOG_PERIOD_MS` | `100` | SD log rate (10 rows/s) |
-| `SDA_PIN` / `SCL_PIN` | `47` / `48` | I2C bus pins |
+| `SDA_PIN` / `SCL_PIN` | `47` / `48` | Onboard I2C bus 0 pins (`Wire`) |
+| `EXT_SDA_PIN` / `EXT_SCL_PIN` | `1` / `2` | External I2C bus 1 pins (`I2Cext`) |
+| `SCREEN_ALWAYS_ON` | `1` | 1 = ignore timeout (always on), 0 = use settings timeout |
+| `DISPLAY_ROTATION_DEG` | `0` | Additional clockwise rotation (0 / 90 / 180 / 270) |
 | `TOUCH_SCROLL_LIMIT` | (in `lcd_config.h`) | Touch sensitivity |
