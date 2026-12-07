@@ -48,12 +48,16 @@ static volatile int s_timeout_s = 60;
 static volatile bool s_screen_on = true;
 static volatile bool s_req_wake = false, s_bright_dirty = true;
 static volatile bool s_swallow_touch = false;
+static volatile bool s_always_on = false;
+static int s_rot_deg = 0;
 static volatile unsigned int s_settings_ver = 0;
 
 void lcd_set_brightness(int pct) { if (pct < 10) pct = 10; if (pct > 100) pct = 100; if (pct != s_bright_pct) { s_bright_pct = pct; s_bright_dirty = true; s_settings_ver++; } }
 int  lcd_get_brightness(void) { return s_bright_pct; }
 void lcd_set_screen_timeout(int sec) { if (sec < 0) sec = 0; if (sec > 3600) sec = 3600; if (sec != s_timeout_s) { s_timeout_s = sec; s_settings_ver++; } }
 int  lcd_get_screen_timeout(void) { return s_timeout_s; }
+void lcd_set_always_on(bool on) { s_always_on = on; }
+void lcd_set_rotation(int deg) { deg = ((deg % 360) + 360) % 360; s_rot_deg = (deg / 90) * 90; }
 void lcd_screen_wake(void) { s_req_wake = true; }
 bool lcd_screen_is_on(void) { return s_screen_on; }
 unsigned int lcd_settings_version(void) { return s_settings_ver; }
@@ -90,7 +94,7 @@ static void screen_timer_cb(lv_timer_t *t)        // LVGL task, every 100 ms
   (void)t;
   if (s_req_wake) { s_req_wake = false; screen_set(true); }
   if (s_bright_dirty) { s_bright_dirty = false; if (s_screen_on) panel_apply_brightness(); }
-  if (s_screen_on && s_timeout_s > 0 && lv_disp_get_inactive_time(NULL) >= (uint32_t)s_timeout_s * 1000UL) screen_set(false);
+  if (s_screen_on && !s_always_on && s_timeout_s > 0 && lv_disp_get_inactive_time(NULL) >= (uint32_t)s_timeout_s * 1000UL) screen_set(false);
 }
 
 static void example_lvgl_touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data)
@@ -177,10 +181,11 @@ void lcd_lvgl_Init(void)
   disp_drv.rounder_cb = example_lvgl_rounder_cb;
   disp_drv.draw_buf = &disp_buf;
   disp_drv.user_data = panel_handle;
-#ifdef EXAMPLE_Rotate_90
   disp_drv.sw_rotate = 1;
-  disp_drv.rotated = LV_DISP_ROT_270;
-#endif
+  {   // normal orientation of this board's mounting is LV_DISP_ROT_270; DISPLAY_ROTATION_DEG (in the .ino) turns it further, clockwise
+    int tot = (270 + s_rot_deg) % 360;
+    disp_drv.rotated = (tot == 0) ? LV_DISP_ROT_NONE : (tot == 90) ? LV_DISP_ROT_90 : (tot == 180) ? LV_DISP_ROT_180 : LV_DISP_ROT_270;
+  }
   lv_disp_t *disp = lv_disp_drv_register(&disp_drv);
 
   static lv_indev_drv_t indev_drv;    // Input device driver (Touch)

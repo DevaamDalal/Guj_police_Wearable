@@ -13,6 +13,8 @@ void lcd_set_brightness(int pct);          // 10..100 %
 int  lcd_get_brightness(void);
 void lcd_set_screen_timeout(int seconds);  // 0 = never switch the screen off
 int  lcd_get_screen_timeout(void);
+void lcd_set_rotation(int degrees);        // 0, 90, 180, 270 clockwise from the normal orientation; call BEFORE lcd_lvgl_Init()
+void lcd_set_always_on(bool on);           // true = the screen never switches off by timeout
 void lcd_screen_wake(void);                // request: screen on (a touch also wakes it)
 bool lcd_screen_is_on(void);
 unsigned int lcd_settings_version(void);   // increases whenever brightness, timeout or screen on/off changes

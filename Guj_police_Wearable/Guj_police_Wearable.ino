@@ -26,7 +26,7 @@
 
 // Device name seen by the app (it registers this name on the server). Keep the SVNIT_CRL_ prefix; change the number per watch.
 #define BLE_DEVICE_NAME "SVNIT_CRL_60"
-#define FW_LABEL        "stage 7 v3.1 (BLE + offline buffer + time sync + screen settings + event log + status icons + boot supervision)"
+#define FW_LABEL        "stage 7 v3.2 (BLE + offline buffer + time sync + screen settings + event log + status icons + boot supervision + dual I2C)"
 #define USE_BLE 1   // 1 = BLE on (stage 5). 0 = local only. BLE needs the 16M partition scheme (see README).
 #if USE_BLE
 #include <BLEDevice.h>
@@ -38,8 +38,14 @@
 // ─────────────────────── PINS FOR ESP32-S3 AMOLED ───────────────────
 // According to Waveshare schematic, onboard peripherals (Touch, IMU, RTC) 
 // and the 4-pin SH1.0 expansion connector share the same I2C pins.
-#define SDA_PIN        47
+#define SDA_PIN        47   // I2C bus 0 (onboard): QMI8658 IMU, FT3168 touch, PCF85063 RTC
 #define SCL_PIN        48
+#define EXT_SDA_PIN    1    // I2C bus 1 (external): MAX30102 and GY-906 (MLX90614), wired to the expansion pins
+#define EXT_SCL_PIN    2
+
+// ── USER SETTINGS ──
+#define SCREEN_ALWAYS_ON     1   // 1 = the screen never switches off (timeout setting is ignored), 0 = use the timeout from the settings page
+#define DISPLAY_ROTATION_DEG 0   // 0 = normal. 90, 180 (flip) or 270 turn the picture further, clockwise, from the normal orientation
 
 #define QMI_INT_PIN    8  // Built-in IMU interrupt pin
 #define MAX_INT_PIN    15 // Expansion pin for MAX30102 Interrupt (adjust as wired)
@@ -98,12 +104,16 @@ class MyServerCallbacks : public BLEServerCallbacks {
 };
 #endif
 
-TwoWire I2Cbus = TwoWire(0);
+TwoWire I2Cbus = TwoWire(0);   // onboard bus (shared with touch and RTC drivers)
+TwoWire I2Cext = TwoWire(1);   // external bus: MAX30102 + GY-906, used only by the loop task
 
 // One mutex for the shared I2C bus: sensors (loop task) and touch (LVGL task).
 SemaphoreHandle_t g_i2cMux = NULL;
 static inline void i2cLock()   { xSemaphoreTake(g_i2cMux, portMAX_DELAY); }
 static inline void i2cUnlock() { xSemaphoreGive(g_i2cMux); }
+// The external bus has a single user (the loop task), so it needs no mutex. These stay as markers of where it is used.
+static inline void extLock()   {}
+static inline void extUnlock() {}
 
 // ─────────────────────── INTERRUPT FLAGS ────────────────────
 volatile bool imuDataReady = false;
@@ -253,18 +263,18 @@ static void evt(const char *tag, const char *fmt, ...) {
 }
 
 void writeReg(uint8_t reg, uint8_t val) {
-  I2Cbus.beginTransmission(MAX30102_ADDR);
-  I2Cbus.write(reg);
-  I2Cbus.write(val);
-  I2Cbus.endTransmission();
+  I2Cext.beginTransmission(MAX30102_ADDR);
+  I2Cext.write(reg);
+  I2Cext.write(val);
+  I2Cext.endTransmission();
 }
 
 uint8_t readReg(uint8_t reg) {
-  I2Cbus.beginTransmission(MAX30102_ADDR);
-  I2Cbus.write(reg);
-  I2Cbus.endTransmission(false);
-  I2Cbus.requestFrom(MAX30102_ADDR, (uint8_t)1);
-  return I2Cbus.read();
+  I2Cext.beginTransmission(MAX30102_ADDR);
+  I2Cext.write(reg);
+  I2Cext.endTransmission(false);
+  I2Cext.requestFrom(MAX30102_ADDR, (uint8_t)1);
+  return I2Cext.read();
 }
 
 uint32_t getMedianInterval(uint32_t arr[], int count) {
@@ -424,8 +434,8 @@ void initQMI8658() {
 }
 
 bool initMLX90614() {
-  I2Cbus.beginTransmission(MLX90614_ADDR);
-  uint8_t err = I2Cbus.endTransmission();
+  I2Cext.beginTransmission(MLX90614_ADDR);
+  uint8_t err = I2Cext.endTransmission();
   if (err != 0) {
     Serial.print("MLX90614 not found! err=");
     Serial.println(err);
@@ -436,17 +446,17 @@ bool initMLX90614() {
 }
 
 static float mlxReadCelsius(uint8_t ramAddr) {
-  I2Cbus.beginTransmission(MLX90614_ADDR);
-  I2Cbus.write(ramAddr);
-  uint8_t err = I2Cbus.endTransmission(false);
+  I2Cext.beginTransmission(MLX90614_ADDR);
+  I2Cext.write(ramAddr);
+  uint8_t err = I2Cext.endTransmission(false);
   if (err != 0) return NAN;
 
-  uint8_t count = I2Cbus.requestFrom((uint8_t)MLX90614_ADDR, (uint8_t)3);
+  uint8_t count = I2Cext.requestFrom((uint8_t)MLX90614_ADDR, (uint8_t)3);
   if (count < 3) return NAN;
 
-  uint8_t lsb = I2Cbus.read();
-  uint8_t msb = I2Cbus.read();
-  I2Cbus.read();
+  uint8_t lsb = I2Cext.read();
+  uint8_t msb = I2Cext.read();
+  I2Cext.read();
 
   if (msb & 0x80) return NAN;
 
@@ -626,11 +636,11 @@ static int32_t diagSaveIdx = -1;                 // >=0 while rows are being wri
 static bool diagSdOk = false;
 
 static void diagReadPtrs(uint8_t *wr, uint8_t *ovf, uint8_t *rd) {   // call with the I2C lock held
-  I2Cbus.beginTransmission(MAX30102_ADDR);
-  I2Cbus.write(0x04);
-  I2Cbus.endTransmission(false);
-  if (I2Cbus.requestFrom(MAX30102_ADDR, (uint8_t)3) == 3) {
-    *wr = I2Cbus.read() & 0x1F; *ovf = I2Cbus.read() & 0x1F; *rd = I2Cbus.read() & 0x1F;
+  I2Cext.beginTransmission(MAX30102_ADDR);
+  I2Cext.write(0x04);
+  I2Cext.endTransmission(false);
+  if (I2Cext.requestFrom(MAX30102_ADDR, (uint8_t)3) == 3) {
+    *wr = I2Cext.read() & 0x1F; *ovf = I2Cext.read() & 0x1F; *rd = I2Cext.read() & 0x1F;
   }
 }
 static void diagRecord(uint8_t wr, uint8_t ovf, uint8_t rd, uint32_t ir, uint32_t red) {
@@ -1046,6 +1056,7 @@ RTC_NOINIT_ATTR static uint32_t g_bootFails;   // consecutive boots whose setup(
 static uint32_t g_prevStage = 0, g_prevFails = 0;
 static bool g_prevKnown = false;
 static volatile bool g_bootDone = false;
+static int g_i2cClearClocksExt = -1;
 static int g_i2cClearClocks = -1;              // -1 bus was free, N = SDA was stuck low and was freed with N clock pulses, -2 could not be freed
 static int g_sensorTries = 0;
 static uint8_t g_sensorMask = 0;               // bit0 MAX30102, bit1 QMI8658, bit2 MLX90614, bit3 RTC
@@ -1055,39 +1066,39 @@ static void bootWdtCb(TimerHandle_t) {         // setup() should take about 3 s;
 }
 
 // Frees an I2C slave that was left holding SDA low by a reset in the middle of a transfer (up to 16 clock pulses, then a STOP).
-static int i2cBusClear() {
-  pinMode(SDA_PIN, INPUT_PULLUP);
-  pinMode(SCL_PIN, INPUT_PULLUP);
+static int i2cBusClear(int sdaPin, int sclPin) {
+  pinMode(sdaPin, INPUT_PULLUP);
+  pinMode(sclPin, INPUT_PULLUP);
   delayMicroseconds(20);
-  if (digitalRead(SDA_PIN) == HIGH && digitalRead(SCL_PIN) == HIGH) return -1;
+  if (digitalRead(sdaPin) == HIGH && digitalRead(sclPin) == HIGH) return -1;
   int n = 0;
-  pinMode(SCL_PIN, OUTPUT_OPEN_DRAIN);
-  digitalWrite(SCL_PIN, HIGH);
-  while (digitalRead(SDA_PIN) == LOW && n < 16) {
-    digitalWrite(SCL_PIN, LOW);  delayMicroseconds(10);
-    digitalWrite(SCL_PIN, HIGH); delayMicroseconds(10);
+  pinMode(sclPin, OUTPUT_OPEN_DRAIN);
+  digitalWrite(sclPin, HIGH);
+  while (digitalRead(sdaPin) == LOW && n < 16) {
+    digitalWrite(sclPin, LOW);  delayMicroseconds(10);
+    digitalWrite(sclPin, HIGH); delayMicroseconds(10);
     n++;
   }
-  pinMode(SDA_PIN, OUTPUT_OPEN_DRAIN);          // STOP condition: SDA low -> high while SCL is high
-  digitalWrite(SDA_PIN, LOW);  delayMicroseconds(10);
-  digitalWrite(SCL_PIN, HIGH); delayMicroseconds(10);
-  digitalWrite(SDA_PIN, HIGH); delayMicroseconds(10);
-  pinMode(SDA_PIN, INPUT_PULLUP);
-  pinMode(SCL_PIN, INPUT_PULLUP);
+  pinMode(sdaPin, OUTPUT_OPEN_DRAIN);          // STOP condition: SDA low -> high while SCL is high
+  digitalWrite(sdaPin, LOW);  delayMicroseconds(10);
+  digitalWrite(sclPin, HIGH); delayMicroseconds(10);
+  digitalWrite(sdaPin, HIGH); delayMicroseconds(10);
+  pinMode(sdaPin, INPUT_PULLUP);
+  pinMode(sclPin, INPUT_PULLUP);
   delayMicroseconds(20);
-  return (digitalRead(SDA_PIN) == HIGH) ? (n > 0 ? n : 1) : -2;
+  return (digitalRead(sdaPin) == HIGH) ? (n > 0 ? n : 1) : -2;
 }
 
-static bool probeI2c(uint8_t addr) {
-  I2Cbus.beginTransmission(addr);
-  return I2Cbus.endTransmission() == 0;
+static bool probeI2c(TwoWire &bus, uint8_t addr) {
+  bus.beginTransmission(addr);
+  return bus.endTransmission() == 0;
 }
 static uint8_t probeSensors() {
   uint8_t m = 0;
-  if (probeI2c(MAX30102_ADDR)) m |= 1;
-  if (probeI2c(QMI8658_ADDR))  m |= 2;
-  if (probeI2c(MLX90614_ADDR)) m |= 4;
-  if (probeI2c(0x51))          m |= 8;
+  if (probeI2c(I2Cext, MAX30102_ADDR)) m |= 1;
+  if (probeI2c(I2Cbus, QMI8658_ADDR))  m |= 2;
+  if (probeI2c(I2Cext, MLX90614_ADDR)) m |= 4;
+  if (probeI2c(I2Cbus, 0x51))          m |= 8;
   return m;
 }
 
@@ -1109,9 +1120,12 @@ void setup() {
   // Use the ESP32-S3 AMOLED I2C pins. A reset (for example the USB reset when the serial monitor is closed)
   // can hit in the middle of an I2C transfer and leave a chip holding SDA low: free the bus first.
   g_bootStage = 2;
-  g_i2cClearClocks = i2cBusClear();
+  g_i2cClearClocks = i2cBusClear(SDA_PIN, SCL_PIN);
+  g_i2cClearClocksExt = i2cBusClear(EXT_SDA_PIN, EXT_SCL_PIN);
   I2Cbus.begin(SDA_PIN, SCL_PIN);
-  I2Cbus.setClock(100000);   // keep 100 kHz: MLX90614 max is 100 kHz
+  I2Cbus.setClock(100000);
+  I2Cext.begin(EXT_SDA_PIN, EXT_SCL_PIN);
+  I2Cext.setClock(100000);   // keep 100 kHz: MLX90614 max is 100 kHz
 
   // Sensor + touch init run BEFORE the LVGL task exists, so no locking needed here
   g_bootStage = 3;
@@ -1122,11 +1136,16 @@ void setup() {
   g_sensorTries = 1;
   while ((g_sensorMask & 0x0B) != 0x0B && g_sensorTries < 3) {   // MAX30102, QMI8658 and RTC are required; retry after a bus clear
     I2Cbus.end();
+    I2Cext.end();
     delay(100);
-    int c = i2cBusClear();
+    int c = i2cBusClear(SDA_PIN, SCL_PIN);
     if (c != -1) g_i2cClearClocks = c;
+    c = i2cBusClear(EXT_SDA_PIN, EXT_SCL_PIN);
+    if (c != -1) g_i2cClearClocksExt = c;
     I2Cbus.begin(SDA_PIN, SCL_PIN);
     I2Cbus.setClock(100000);
+    I2Cext.begin(EXT_SDA_PIN, EXT_SCL_PIN);
+    I2Cext.setClock(100000);
     delay(100);
     initMAX();
     initQMI8658();
@@ -1145,6 +1164,8 @@ void setup() {
 
   // Display first: it needs the biggest contiguous internal-RAM blocks (LVGL draw buffers)
   g_bootStage = 5;
+  lcd_set_rotation(DISPLAY_ROTATION_DEG);   // must be set before the display starts
+  lcd_set_always_on(SCREEN_ALWAYS_ON);
   lcd_lvgl_Init();   // AMOLED + LVGL + touch polling (own task on core 0)
   Serial.printf("display controller: %s (ID 0x%02X)\n", lcd_controller_name(), lcd_controller_id());
   Serial.printf("heap after display: free %u, largest DMA block %u\n",
@@ -1201,15 +1222,19 @@ void setup() {
 
   {   // boot report in the SD event log (what a diagnostic needs after an unexpected restart)
     unsigned long by, dr; sdlog_buf_info(&by, &dr);
+    char tmoTxt[28];
+    if (SCREEN_ALWAYS_ON) snprintf(tmoTxt, sizeof(tmoTxt), "always on (forced)");
+    else snprintf(tmoTxt, sizeof(tmoTxt), "off after %d s", lcd_get_screen_timeout());
     evt("BOOT", "firmware=%s | build %s %s | name=%s | reset reason: %s", FW_LABEL, __DATE__, __TIME__, BLE_DEVICE_NAME, resetReasonName());
     evt("BOOT", "display=%s (ID 0x%02X) | touch %s after %d tries | SD %s", lcd_controller_name(), lcd_controller_id(),
         bootTouchOk ? "OK" : "NOT FOUND", bootTouchTries, sdlog_active() ? "ok" : "off");
     evt("BOOT", "clock %s | tz UTC%+d min | rtc=%s | battery %.2f V %d%% charging=%d", clockTrusted ? "synced" : "NOT synced", tzOffsetMin, rtcStr, battV, battPct, battCharging ? 1 : 0);
-    evt("BOOT", "settings: brightness %d%%, screen off after %d s, AUTH token %s | %lu bytes of undelivered BLE data on SD", lcd_get_brightness(), lcd_get_screen_timeout(), authToken[0] ? "set" : "NOT set", by);
+    evt("BOOT", "settings: brightness %d%%, screen %s, rotation %d deg, AUTH token %s | %lu bytes of undelivered BLE data on SD", lcd_get_brightness(), tmoTxt, (int)DISPLAY_ROTATION_DEG, authToken[0] ? "set" : "NOT set", by);
     evt("BOOT", "heap free=%u minfree=%u largest internal block=%u", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-    evt("BOOT", "i2c bus %s | sensors MAX=%d IMU=%d MLX=%d RTC=%d after %d tries",
+    evt("BOOT", "i2c onboard bus %s | external bus %s | sensors MAX=%d IMU=%d MLX=%d RTC=%d after %d tries",
         g_i2cClearClocks == -1 ? "free" : (g_i2cClearClocks == -2 ? "STUCK (could not be freed)" : "was stuck, freed"),
+        g_i2cClearClocksExt == -1 ? "free" : (g_i2cClearClocksExt == -2 ? "STUCK (could not be freed)" : "was stuck, freed"),
         (g_sensorMask & 1) ? 1 : 0, (g_sensorMask & 2) ? 1 : 0, (g_sensorMask & 4) ? 1 : 0, (g_sensorMask & 8) ? 1 : 0, g_sensorTries);
     if (g_prevKnown && g_prevStage != 99)
       evt("ERR", "previous boot did not finish setup (stopped at step %u of 8, %u failed boots in a row)", (unsigned)g_prevStage, (unsigned)g_prevFails);
@@ -1227,9 +1252,9 @@ void setup() {
 
 void loop() {
   i2cLock();
-  updateIMU();
-  updateTempMLX();
+  updateIMU();            // onboard bus (shared with touch and RTC)
   i2cUnlock();
+  updateTempMLX();        // external bus, no lock needed
   uiPush();
   logPush();
   infoPush();
@@ -1248,12 +1273,12 @@ void loop() {
     }
   }
 
-  i2cLock();
+  extLock();
   uint8_t dgWr = 0, dgOvf = 0, dgRd = 0;
 #if MAX_GATE_NEW_SAMPLE
   diagReadPtrs(&dgWr, &dgOvf, &dgRd);                   // FIFO pointers: is a new sample waiting?
   if (((dgWr - dgRd) & 0x1F) == 0 && dgOvf == 0) {      // empty: nothing new, do not feed stale data to the algorithm
-    i2cUnlock();
+    extUnlock();
     if (diagActive) diagRecord(dgWr, dgOvf, dgRd, 0, 0);
     delay(2);
     return;
@@ -1261,18 +1286,18 @@ void loop() {
 #else
   if (diagActive) diagReadPtrs(&dgWr, &dgOvf, &dgRd);   // pointers first, then the sample read below
 #endif
-  I2Cbus.beginTransmission(MAX30102_ADDR);
-  I2Cbus.write(0x07);
-  I2Cbus.endTransmission(false);
-  if (I2Cbus.requestFrom(MAX30102_ADDR, (uint8_t)6) != 6) { i2cUnlock(); return; }
+  I2Cext.beginTransmission(MAX30102_ADDR);
+  I2Cext.write(0x07);
+  I2Cext.endTransmission(false);
+  if (I2Cext.requestFrom(MAX30102_ADDR, (uint8_t)6) != 6) { extUnlock(); return; }
 
-  uint32_t red = ((uint32_t)I2Cbus.read() << 16) |
-                 ((uint32_t)I2Cbus.read() << 8) |
-                 I2Cbus.read();
-  uint32_t ir  = ((uint32_t)I2Cbus.read() << 16) |
-                 ((uint32_t)I2Cbus.read() << 8) |
-                 I2Cbus.read();
-  i2cUnlock();   // all MAX30102 bytes read; rest of loop() does no I2C
+  uint32_t red = ((uint32_t)I2Cext.read() << 16) |
+                 ((uint32_t)I2Cext.read() << 8) |
+                 I2Cext.read();
+  uint32_t ir  = ((uint32_t)I2Cext.read() << 16) |
+                 ((uint32_t)I2Cext.read() << 8) |
+                 I2Cext.read();
+  extUnlock();   // all MAX30102 bytes read; rest of loop() does no I2C
   red &= 0x3FFFF;
   ir &= 0x3FFFF;
   if (diagActive) diagRecord(dgWr, dgOvf, dgRd, ir, red);

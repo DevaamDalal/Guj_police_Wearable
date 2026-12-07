@@ -3,7 +3,7 @@
 Health-monitoring wearable firmware: heart rate, SpO2, skin temperature and motion, shown on a local AMOLED
 touchscreen, logged to an SD card, and (later) sent over BLE.
 
-**Last updated:** 2026-10-19 · **Firmware stage:** 7 v3.1 (= stage 7 v3 + boot supervision: I2C bus clear, sensor retry, boot-stage memory, boot and loop watchdogs; stage 7 v3 = stage 7 v2 + SD and finger-contact icons on the watch face, settings buttons act on release (issue #11), replay line validation and faster replay, SD queue in PSRAM; stage 7 v2 = stage 7 v1 phone time sync / ISO time on every packet / CHG and BatV + screen timeout and brightness settings page + SD event log SYSLOG.TXT) ·
+**Last updated:** 2026-10-19 · **Firmware stage:** 7 v3.2 (= stage 7 v3.1 + dual I2C bus, display always on, display rotation setting); previously 7 v3.1 (= stage 7 v3 + boot supervision: I2C bus clear, sensor retry, boot-stage memory, boot and loop watchdogs; stage 7 v3 = stage 7 v2 + SD and finger-contact icons on the watch face, settings buttons act on release (issue #11), replay line validation and faster replay, SD queue in PSRAM; stage 7 v2 = stage 7 v1 phone time sync / ISO time on every packet / CHG and BatV + screen timeout and brightness settings page + SD event log SYSLOG.TXT) ·
 **Next:** test stage 7 v3 on the watch (icons, settings buttons, heap line), CSE team does the phone-side time sync test, then power (Step G). Out-of-range reconnect test passed 2026-10-16; offline buffer and charging bolt verified on the watch 2026-10-17. Watch name is now `SVNIT_CRL_60`. Sensors are still on a breadboard; moving them to a proper mount is planned.
 **Focus for now:** whole-device functionality first. Sensor tuning and calibration come later, one topic per chat.
 
@@ -346,3 +346,20 @@ For comprehensive technical documentation, formulas, and replication steps, refe
 **How to test:** run the watch, close the Serial Monitor, wait 10 s. The watch should come back with a normal clock within about 5 s (or after one automatic restart). Then read SYSLOG.TXT: look for the `i2c bus` and `sensors` BOOT lines and any `ERR previous boot did not finish` line. If the stuck state still happens and no `ERR` line appears, the hang is not in setup() and the loop watchdog is not firing: report the exact screen (does the date line say `RTC not set`?).
 
 **Workaround without firmware:** Arduino IDE Tools menu, USB Mode "USB-OTG (TinyUSB)" keeps USB CDC but does not reset on DTR/RTS (needs a re-flash; upload then uses the 1200 baud touch). Not changed in this build.
+
+
+## Stage 7 v3.2: dual I2C bus, display always on, display rotation (2026-12-07)
+
+**Dual I2C (Devaam's architecture):**
+- Bus 0 (onboard, `I2Cbus`, SDA 47 / SCL 48): QMI8658 IMU (0x6B), FT3168 touch (0x38), PCF85063 RTC (0x51). Still protected by `g_i2cMux`.
+- Bus 1 (external, `I2Cext`, SDA 1 / SCL 2, I2C controller 1): MAX30102 (0x57) and GY-906 / MLX90614 (0x5A). Only the loop task uses it, so it needs no mutex.
+- **Wiring change:** move the SDA and SCL wires of the MAX30102 and GY-906 from the expansion connector pins (47/48) to GPIO 1 (SDA) and GPIO 2 (SCL). Power and ground stay as they were. The modules' own pull-ups are used; if the sensors are not found, check that the breakouts have pull-up resistors.
+- Both buses run at 100 kHz (MLX90614 limit on the external bus; onboard can be raised to 400 kHz later).
+- Touch and RTC no longer wait for sensor reads, and a stuck external bus no longer blocks touch or the clock.
+- `i2cBusClear()` and the sensor retry now handle both buses. SYSLOG BOOT line: `i2c onboard bus ... | external bus ... | sensors MAX=.. IMU=.. MLX=.. RTC=..`.
+
+**Display always on:** `#define SCREEN_ALWAYS_ON 1` in the .ino. The screen never switches off by timeout (the timeout on the settings page is ignored). Set it to 0 to use the timeout again. Brightness still works.
+
+**Display rotation:** `#define DISPLAY_ROTATION_DEG 0` in the .ino. 0 = the current orientation. 90, 180 (flip) and 270 turn the picture further, clockwise. Touch coordinates follow the rotation (LVGL transforms them). If 90 turns the wrong way for your mounting, use 270.
+
+**Not changed / not verified:** not flashed yet. Touch is suspected not working (not diagnosed in this build); with `touch NOT FOUND` the watch face still runs, but page swiping is unavailable.
