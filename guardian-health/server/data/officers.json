@@ -1,0 +1,35 @@
+[
+  { "name": "PSI G.N. Shyara", "badge": "GNS-001", "deviceNo": "08", "district": "Kamrej", "subdistrict": "Kamrej" },
+  { "name": "HC Zaverbhai Raghavbhai", "badge": "20228139", "deviceNo": "08", "district": "Kamrej", "subdistrict": "Kamrej" },
+  { "name": "HC Hiteshbhai Ramjibhai", "badge": "20223621", "deviceNo": "11", "district": "Kamrej", "subdistrict": "Kamrej" },
+  { "name": "PC Dineshbhai Rasengabhai", "badge": "20224828", "deviceNo": "11", "district": "Kamrej", "subdistrict": "Kamrej" },
+  { "name": "LRPC Vipulbhai Manjibhai", "badge": "20223378", "deviceNo": "11", "district": "Kamrej", "subdistrict": "Kamrej" },
+  
+  { "name": "HC Rakeshbhai Ramanbhai", "badge": "20224130", "deviceNo": "04", "district": "Kamrej", "subdistrict": "Kadodara" },
+  { "name": "HC Vijaybhai Gangjibhai", "badge": "20224135", "deviceNo": "04", "district": "Kamrej", "subdistrict": "Kadodara" },
+  { "name": "HC Mineshbhai Manjibhai", "badge": "20224238", "deviceNo": "03", "district": "Kamrej", "subdistrict": "Kadodara" },
+  { "name": "PC Jayeshkumar Chunilalbhai", "badge": "20224084", "deviceNo": "03", "district": "Kamrej", "subdistrict": "Kadodara" },
+  { "name": "PC Nikitaben Pravinbhai", "badge": "20220900", "deviceNo": "14", "district": "Kamrej", "subdistrict": "Kadodara" },
+  { "name": "PC Rashmikaben Dalpatbhai", "badge": "20220938", "deviceNo": "14", "district": "Kamrej", "subdistrict": "Kadodara" },
+
+  { "name": "WASI Jayshriben Dilipbhai", "badge": "20222300", "deviceNo": "09", "district": "Bardoli", "subdistrict": "Palsana" },
+  { "name": "HC Hemantbhai Ghanshyambhai", "badge": "20219863", "deviceNo": "09", "district": "Bardoli", "subdistrict": "Palsana" },
+  { "name": "ASI Chandradipbhai Rajarambhai", "badge": "20222862", "deviceNo": "10", "district": "Bardoli", "subdistrict": "Palsana" },
+  { "name": "ASI Bhupatsinh Andarsinh", "badge": "BA-001", "deviceNo": "10", "district": "Bardoli", "subdistrict": "Palsana" },
+
+  { "name": "ASI Maheshbhai Trambakbhai", "badge": "20224149", "deviceNo": "01", "district": "Kamrej", "subdistrict": "Olpad" },
+  { "name": "PSI Shri P.P. Chavda", "badge": "PPC-001", "deviceNo": "01", "district": "Kamrej", "subdistrict": "Olpad" },
+  { "name": "HC Vikrambhai Vaghjibhai", "badge": "20221550", "deviceNo": "06", "district": "Kamrej", "subdistrict": "Olpad" },
+
+  { "name": "HC Ajitsinh Govindsinh", "badge": "20225254", "deviceNo": "05", "district": "Surat HQ", "subdistrict": "LCB Branch" },
+  { "name": "HC Dineshbhai Kanjibhai", "badge": "DK-001", "deviceNo": "05", "district": "Surat HQ", "subdistrict": "LCB Branch" },
+
+  { "name": "HC Amaratbhai Hargovanbhai", "badge": "20225777", "deviceNo": "SOG-1", "district": "Surat HQ", "subdistrict": "SOG Branch" },
+  { "name": "HC Parshurambhai Dilipbhai", "badge": "20220817", "deviceNo": "SOG-1", "district": "Surat HQ", "subdistrict": "SOG Branch" },
+
+  { "name": "HC Vijaybhai Devarambhai", "badge": "20223561", "deviceNo": "TRF-1", "district": "Surat HQ", "subdistrict": "Traffic Branch" },
+  { "name": "HC Hemantbhai Sumanbhai", "badge": "20228110", "deviceNo": "TRF-1", "district": "Surat HQ", "subdistrict": "Traffic Branch" },
+
+  { "name": "ASI Hinaben Ashwinbhai", "badge": "20275479", "deviceNo": "12", "district": "Surat HQ", "subdistrict": "LIB Branch" },
+  { "name": "PC Hardikkumar Hitubhai", "badge": "20279096", "deviceNo": "12", "district": "Surat HQ", "subdistrict": "LIB Branch" }
+]

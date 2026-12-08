@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Spandan</title>
+
+    <meta name="description" content="Spandan is a Police Health Monitoring System developed by SVNIT students for Surat Police to monitor and support officer health and wellness in real-time." />
+    <meta name="author" content="Kanishk Pandey, Aman Razz & Himanshu" />
+
+    <!-- Open Graph -->
+    <meta property="og:title" content="Spandan - Police Health Monitoring System" />
+    <meta property="og:description" content="Real-time health monitoring system built by SVNIT students for Surat Police to ensure officer wellness and safety." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/SuratLogo.png" />
+
+    <!-- Twitter Card (keep even if you don't use Twitter) -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Spandan - Police Health Monitoring System" />
+    <meta name="twitter:description" content="Built by SVNIT students for Surat Police to monitor officer health and wellness in real-time." />
+    <meta name="twitter:image" content="/SuratLogo.png" />
+  </head>
+
+  <body>
+    <div id="root"></div>
+    
+    <!-- Google Translate Widget -->
+    <div id="google_translate_element"></div>
+
+    <!-- Google Translate Script -->
+    <script src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+
+    <!-- Initialize Google Translate -->
+    <script>
+      function googleTranslateElementInit() {
+        new google.translate.TranslateElement(
+          {
+            pageLanguage: 'en',
+            includedLanguages: 'en,hi,gu,mr,ta,te,kn,ml,bn,pa,or',
+            layout: google.translate.TranslateElement.InlineLayout.SIMPLE,
+            autoDisplay: true
+          },
+          'google_translate_element'
+        );
+      }
+
+      window.addEventListener('load', function () {
+        if (typeof google !== 'undefined' && google.translate) {
+          googleTranslateElementInit();
+        }
+      });
+    </script>
+
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

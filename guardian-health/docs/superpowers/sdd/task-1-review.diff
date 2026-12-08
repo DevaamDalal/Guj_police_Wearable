@@ -1,0 +1,67 @@
+diff --git a/server/index.ts b/server/index.ts
+index 51cf5e6..285afe3 100644
+--- a/server/index.ts
++++ b/server/index.ts
+@@ -14,6 +14,7 @@ import devicesRoutes from "./routes/devices-routes";
+ import personnelRoutes from "./routes/personnel-routes";
+ import transfersRoutes from "./routes/transfers-routes";
+ import usersRoutes from "./routes/users-routes";
++import statsRoutes from "./routes/stats-routes";
+ import {
+     sendOtpController,
+     loginController,
+@@ -71,6 +72,7 @@ app.route("/api/users", usersRoutes);
+ app.get("/api/openapi.json", (c) => c.json(openApiSpec));
+ app.get("/api/docs", swaggerUI({ url: "/api/openapi.json" }));
+ 
++app.route("/api/stats", statsRoutes);
+ app.notFound((c) => c.json({ error: "Not found" }, 404));
+ 
+ app.onError((error, c) => {
+diff --git a/server/routes/stats-routes.ts b/server/routes/stats-routes.ts
+new file mode 100644
+index 0000000..091b14a
+--- /dev/null
++++ b/server/routes/stats-routes.ts
+@@ -0,0 +1,41 @@
++import { Hono } from "hono";
++import { db } from "../lib/db";
++import { devices, healthLogs, userDevices } from "../lib/schema";
++import { eq, and, gte, lt } from "drizzle-orm";
++
++const statsRoutes = new Hono();
++
++statsRoutes.get("/", async (c) => {
++    const authHeader = c.req.header("x-debug-auth");
++    if (authHeader !== "CSE:Stats") return c.json({ error: "Unauthorized" }, 401);
++
++    const watchid = c.req.query("watchid");
++    const dateStr = c.req.query("date");
++    if (!watchid || !dateStr) return c.json({ error: "Missing params" }, 400);
++
++    const start = new Date(dateStr);
++    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
++
++    // Join device -> user_device -> healthLogs
++    const data = await db.select({
++        timestamp: healthLogs.timestamp,
++        pulse: healthLogs.pulse,
++        spo2: healthLogs.spo2,
++        temperature: healthLogs.temperature,
++    })
++    .from(healthLogs)
++    .innerJoin(userDevices, eq(healthLogs.userId, userDevices.userId))
++    .innerJoin(devices, eq(userDevices.deviceId, devices.deviceId))
++    .where(
++        and(
++            eq(devices.serialNo, watchid),
++            gte(healthLogs.timestamp, start),
++            lt(healthLogs.timestamp, end)
++        )
++    )
++    .orderBy(healthLogs.timestamp);
++
++    return c.json(data);
++});
++
++export default statsRoutes;

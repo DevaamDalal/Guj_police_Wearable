@@ -1,0 +1,76 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1781587666475,
+      "tag": "0000_elite_human_torch",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1783245953518,
+      "tag": "0001_dusty_speedball",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1783314226807,
+      "tag": "0002_majestic_mockingbird",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1784016521060,
+      "tag": "0003_normal_union_jack",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1784017116093,
+      "tag": "0004_stiff_goblin_queen",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1790534400000,
+      "tag": "0005_loosen_user_fields_add_token_purpose",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790534401000,
+      "tag": "0006_rename_district_admin_add_new_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1790579940084,
+      "tag": "0007_link_health_data_to_watch",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1790681151445,
+      "tag": "0008_alert_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1790681151446,
+      "tag": "0009_collapse_duplicate_open_alerts",
+      "breakpoints": true
+    }
+  ]
+}

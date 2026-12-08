@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Service uuid="4fafc201-1fb5-459e-8fcc-c5c9c331914b" name="Custom Sensor Service">
+    <Characteristic uuid="beb5483e-36e1-4688-b7f5-ea07361b26a8" name="60 Sensor Array">
+        <Properties>
+            <Read Mandatory="true" />
+            <Notify Mandatory="true" />
+        </Properties>
+        <Value>
+            <Field name="S1"><Format>uint16</Format></Field>
+            <Field name="S2"><Format>uint16</Format></Field>
+            <Field name="S3"><Format>uint16</Format></Field>
+            <Field name="S4"><Format>uint16</Format></Field>
+            <Field name="S5"><Format>uint16</Format></Field>
+            <Field name="S6"><Format>uint16</Format></Field>
+            <Field name="S7"><Format>uint16</Format></Field>
+            <Field name="S8"><Format>uint16</Format></Field>
+            <Field name="S9"><Format>uint16</Format></Field>
+            <Field name="S10"><Format>uint16</Format></Field>
+            <Field name="S11"><Format>uint16</Format></Field>
+            <Field name="S12"><Format>uint16</Format></Field>
+            <Field name="S13"><Format>uint16</Format></Field>
+            <Field name="S14"><Format>uint16</Format></Field>
+            <Field name="S15"><Format>uint16</Format></Field>
+            <Field name="S16"><Format>uint16</Format></Field>
+            <Field name="S17"><Format>uint16</Format></Field>
+            <Field name="S18"><Format>uint16</Format></Field>
+            <Field name="S19"><Format>uint16</Format></Field>
+            <Field name="S20"><Format>uint16</Format></Field>
+            <Field name="S21"><Format>uint16</Format></Field>
+            <Field name="S22"><Format>uint16</Format></Field>
+            <Field name="S23"><Format>uint16</Format></Field>
+            <Field name="S24"><Format>uint16</Format></Field>
+            <Field name="S25"><Format>uint16</Format></Field>
+            <Field name="S26"><Format>uint16</Format></Field>
+            <Field name="S27"><Format>uint16</Format></Field>
+            <Field name="S28"><Format>uint16</Format></Field>
+            <Field name="S29"><Format>uint16</Format></Field>
+            <Field name="S30"><Format>uint16</Format></Field>
+            <Field name="S31"><Format>uint16</Format></Field>
+            <Field name="S32"><Format>uint16</Format></Field>
+            <Field name="S33"><Format>uint16</Format></Field>
+            <Field name="S34"><Format>uint16</Format></Field>
+            <Field name="S35"><Format>uint16</Format></Field>
+            <Field name="S36"><Format>uint16</Format></Field>
+            <Field name="S37"><Format>uint16</Format></Field>
+            <Field name="S38"><Format>uint16</Format></Field>
+            <Field name="S39"><Format>uint16</Format></Field>
+            <Field name="S40"><Format>uint16</Format></Field>
+            <Field name="S41"><Format>uint16</Format></Field>
+            <Field name="S42"><Format>uint16</Format></Field>
+            <Field name="S43"><Format>uint16</Format></Field>
+            <Field name="S44"><Format>uint16</Format></Field>
+            <Field name="S45"><Format>uint16</Format></Field>
+            <Field name="S46"><Format>uint16</Format></Field>
+            <Field name="S47"><Format>uint16</Format></Field>
+            <Field name="S48"><Format>uint16</Format></Field>
+            <Field name="S49"><Format>uint16</Format></Field>
+            <Field name="S50"><Format>uint16</Format></Field>
+            <Field name="S51"><Format>uint16</Format></Field>
+            <Field name="S52"><Format>uint16</Format></Field>
+            <Field name="S53"><Format>uint16</Format></Field>
+            <Field name="S54"><Format>uint16</Format></Field>
+            <Field name="S55"><Format>uint16</Format></Field>
+            <Field name="S56"><Format>uint16</Format></Field>
+            <Field name="S57"><Format>uint16</Format></Field>
+            <Field name="S58"><Format>uint16</Format></Field>
+            <Field name="S59"><Format>uint16</Format></Field>
+            <Field name="S60"><Format>uint16</Format></Field>
+        </Value>
+    </Characteristic>
+</Service>

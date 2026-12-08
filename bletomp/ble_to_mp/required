@@ -1,0 +1,5 @@
+Hardware Platform,Encryption Implementation Method
+Nordic nRF52 (nRF Connect SDK),You use the Peer Manager to handle security parameters and bonding flags.
+STM32 (STM32CubeWB),You configure the BLE Stack security settings in the .ioc file or app_ble.c.
+Linux (Raspberry Pi/BlueZ),"You use the btmgmt or hciconfig tools to set the device to ""Bondable"" mode."
+Arduino (Generic BLE libraries),"You usually set a ""Security Requirement"" on the specific Characteristic."

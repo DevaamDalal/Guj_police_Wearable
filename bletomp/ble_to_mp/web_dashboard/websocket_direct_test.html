@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Police Data Hub | Direct WebSocket Feed</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #0d1117;
+            color: #00ff41;
+            padding: 20px;
+            margin: 0;
+            line-height: 1.4;
+        }
+        .header {
+            border-bottom: 2px solid #00ff41;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .status {
+            padding: 5px 15px;
+            border-radius: 4px;
+            font-weight: bold;
+            background: #1a1a1a;
+        }
+        .status.connected { color: #00ff41; border: 1px solid #00ff41; }
+        .status.disconnected { color: #ff3e3e; border: 1px solid #ff3e3e; }
+        
+        #data-log {
+            height: 80vh;
+            overflow-y: auto;
+            background: #1a1a1a;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #30363d;
+            font-size: 13px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .entry {
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed #333;
+        }
+        .timestamp { color: #8b949e; font-size: 11px; }
+        .event { color: #58a6ff; font-weight: bold; }
+        .metadata { color: #d2a8ff; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1 style="margin:0; font-size: 20px;">POLICE_DATA_HUB // DIRECT_PROTOCOL</h1>
+        <p style="margin:5px 0 0; font-size: 12px; color: #8b949e;">Standalone WebSocket Client v2.0</p>
+    </div>
+    <div id="connection-status" class="status disconnected">OFFLINE</div>
+</div>
+
+<div id="data-log">Initializing secure handshaking...</div>
+
+<script>
+    const logElement = document.getElementById('data-log');
+    const statusElement = document.getElementById('connection-status');
+
+    // Auto-detect server URL
+    const SERVER_URL = window.location.origin;
+    
+    function log(message, type = 'SYSTEM') {
+        const time = new Date().toLocaleTimeString();
+        const entry = document.createElement('div');
+        entry.className = 'entry';
+        entry.innerHTML = `<span class="timestamp">[${time}]</span> <span class="event">${type}</span><br>${message}`;
+        
+        if (logElement.innerText.includes('Initializing')) logElement.innerHTML = '';
+        logElement.prepend(entry);
+
+        // Keep last 100 entries
+        if (logElement.children.length > 100) {
+            logElement.removeChild(logElement.lastChild);
+        }
+    }
+
+    log(`Attempting connection to ${SERVER_URL}...`);
+
+    const socket = io(SERVER_URL, {
+        transports: ['websocket'],
+        reconnectionAttempts: 10
+    });
+
+    socket.on('connect', () => {
+        statusElement.innerText = 'CONNECTED';
+        statusElement.className = 'status connected';
+        log('Authenticated connection established with backend cluster.', 'AUTH_SUCCESS');
+    });
+
+    socket.on('disconnect', () => {
+        statusElement.innerText = 'OFFLINE';
+        statusElement.className = 'status disconnected';
+        log('Session terminated by remote host.', 'AUTH_LOST');
+    });
+
+    socket.on('live-vitals-update', (data) => {
+        const payload = JSON.stringify(data, null, 2);
+        log(`<span class="metadata">Officer: ${data.officer_name} | Dept: ${data.dept_id}</span>\n${payload}`, 'LIVE_TELEMETRY');
+    });
+
+    socket.on('sensor-status-event', (data) => {
+        log(`CRITICAL: ${data.officer_name} changed status to ${data.technical_status}`, 'NODE_ALERT');
+    });
+
+    socket.on('connect_error', (error) => {
+        log(`Handshake failed: ${error.message}`, 'ERROR');
+    });
+</script>
+
+</body>
+</html>

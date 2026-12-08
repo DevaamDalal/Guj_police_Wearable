@@ -1,0 +1,8 @@
+.vercel
+.env*.local
+# Secrets and environment variables
+firebase-service-account.json
+.env
+.env.*
+! .env.example  # Keep example file
+**/node_modules/**

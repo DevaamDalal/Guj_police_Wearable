@@ -1,0 +1,12 @@
+# Exclude server sources from frontend build context
+server/
+
+# General ignores
+node_modules/
+dist/
+.env
+.venv/
+*.log
+.git
+.github
+Dockerfile

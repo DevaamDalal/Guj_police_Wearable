@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Service uuid="4fafc201-1fb5-459e-8fcc-c5c9c331914b" name="Custom Sensor Service">
+    <Characteristic uuid="beb5483e-36e1-4688-b7f5-ea07361b26a8" name="60 Sensor Array">
+        <Properties>
+            <Read Mandatory="true" />
+            <Notify Mandatory="true" />
+            <Write Mandatory="false" />
+        </Properties>
+        <Value>
+            <Field name="Sensor 1"><Format>uint16</Format></Field>
+            <Field name="Sensor 2"><Format>uint16</Format></Field>
+            <Field name="Sensor 3"><Format>uint16</Format></Field>
+            <Field name="Sensor 4"><Format>uint16</Format></Field>
+            <Field name="Sensor 5"><Format>uint16</Format></Field>
+            <Field name="Sensor 6"><Format>uint16</Format></Field>
+            <Field name="Sensor 7"><Format>uint16</Format></Field>
+            <Field name="Sensor 8"><Format>uint16</Format></Field>
+            <Field name="Sensor 9"><Format>uint16</Format></Field>
+            <Field name="Sensor 10"><Format>uint16</Format></Field>
+            <Field name="Sensor 11"><Format>uint16</Format></Field>
+            <Field name="Sensor 12"><Format>uint16</Format></Field>
+            <Field name="Sensor 13"><Format>uint16</Format></Field>
+            <Field name="Sensor 14"><Format>uint16</Format></Field>
+            <Field name="Sensor 15"><Format>uint16</Format></Word>
+            <Field name="Sensor 16"><Format>uint16</Format></Field>
+            <Field name="Sensor 17"><Format>uint16</Format></Field>
+            <Field name="Sensor 18"><Format>uint16</Format></Field>
+            <Field name="Sensor 19"><Format>uint16</Format></Field>
+            <Field name="Sensor 20"><Format>uint16</Format></Field>
+            <Field name="Sensor 21"><Format>uint16</Format></Field>
+            <Field name="Sensor 22"><Format>uint16</Format></Field>
+            <Field name="Sensor 23"><Format>uint16</Format></Field>
+            <Field name="Sensor 24"><Format>uint16</Format></Field>
+            <Field name="Sensor 25"><Format>uint16</Format></Field>
+            <Field name="Sensor 26"><Format>uint16</Format></Field>
+            <Field name="Sensor 27"><Format>uint16</Format></Field>
+            <Field name="Sensor 28"><Format>uint16</Format></Field>
+            <Field name="Sensor 29"><Format>uint16</Format></Field>
+            <Field name="Sensor 30"><Format>uint16</Format></Field>
+            <Field name="Sensor 31"><Format>uint16</Format></Field>
+            <Field name="Sensor 32"><Format>uint16</Format></Field>
+            <Field name="Sensor 33"><Format>uint16</Format></Field>
+            <Field name="Sensor 34"><Format>uint16</Format></Field>
+            <Field name="Sensor 35"><Format>uint16</Format></Field>
+            <Field name="Sensor 36"><Format>uint16</Format></Field>
+            <Field name="Sensor 37"><Format>uint16</Format></Field>
+            <Field name="Sensor 38"><Format>uint16</Format></Field>
+            <Field name="Sensor 39"><Format>uint16</Format></Field>
+            <Field name="Sensor 40"><Format>uint16</Format></Field>
+            <Field name="Sensor 41"><Format>uint16</Format></Field>
+            <Field name="Sensor 42"><Format>uint16</Format></Field>
+            <Field name="Sensor 43"><Format>uint16</Format></Field>
+            <Field name="Sensor 44"><Format>uint16</Format></Field>
+            <Field name="Sensor 45"><Format>uint16</Format></Field>
+            <Field name="Sensor 46"><Format>uint16</Format></Field>
+            <Field name="Sensor 47"><Format>uint16</Format></Field>
+            <Field name="Sensor 48"><Format>uint16</Format></Field>
+            <Field name="Sensor 49"><Format>uint16</Format></Field>
+            <Field name="Sensor 50"><Format>uint16</Format></Field>
+            <Field name="Sensor 51"><Format>uint16</Format></Field>
+            <Field name="Sensor 52"><Format>uint16</Format></Field>
+            <Field name="Sensor 53"><Format>uint16</Format></Field>
+            <Field name="Sensor 54"><Format>uint16</Format></Field>
+            <Field name="Sensor 55"><Format>uint16</Format></Field>
+            <Field name="Sensor 56"><Format>uint16</Format></Field>
+            <Field name="Sensor 57"><Format>uint16</Format></Field>
+            <Field name="Sensor 58"><Format>uint16</Format></Field>
+            <Field name="Sensor 59"><Format>uint16</Format></Field>
+            <Field name="Sensor 60"><Format>uint16</Format></Field>
+        </Value>
+    </Characteristic>
+</Service>

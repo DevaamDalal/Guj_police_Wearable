@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Surat Police Data Hub</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+
+<body>
+    <div class="login-container">
+        <div class="glass-card login-card">
+            <div class="logo-section">
+                <!-- Placeholder for Emblem/Logo -->
+                <div class="logo-circle">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <h1>Surat Police</h1>
+                <p>Secure Data Portal</p>
+            </div>
+
+            <form id="loginForm">
+                <div class="input-group">
+                    <label>Admin ID</label>
+                    <input type="text" id="adminId" placeholder="Enter Admin ID">
+                </div>
+                <div class="input-group">
+                    <label>Password</label>
+                    <input type="password" id="adminPass" placeholder="••••••••">
+                </div>
+
+                <div class="input-group">
+                    <label>Server Connection URL</label>
+                    <div class="url-input-wrapper">
+                        <i class="fas fa-link"></i>
+                        <input type="text" id="serverUrl" placeholder="https://your-localtunnel-url.loca.lt">
+                    </div>
+                    <small>Enter the remote URL of your Node.js server</small>
+                </div>
+
+                <button type="submit" class="btn-primary">
+                    Access Dashboard <i class="fas fa-arrow-right"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+    <script src="login.js"></script>
+</body>
+
+</html>

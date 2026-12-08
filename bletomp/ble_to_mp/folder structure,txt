@@ -1,0 +1,30 @@
+my_iot_project/
+├── firmware/              <-- Upload this to your ESP32/BLE hardware
+│   └── ble_sensor_device.ino
+├── mobile_app/            <-- Your Flutter Project
+│   ├── lib/
+│   │   ├── main.dart      <-- UI to start/stop the bridge
+│   │   └── data_bridge_service.dart <-- Logic provided above
+│   ├── pubspec.yaml       <-- Add flutter_blue_plus, geolocator, http
+│   └── android/           <-- Edit AndroidManifest for BLE permissions
+└── server/                <-- Your Backend (Node.js/Python)
+    └── api_endpoint.js    <-- Receives the JSON
+
+
+cd ble_to_mp
+cd mobile_app
+cd ble_to_mp\mobile_app
+cd ble_to_mp\server
+node tcp_server.js
+
+flutter clean   
+flutter pub get
+flutter run
+
+ngrok http 8080
+esp 32 6 mini
+flutter clean; flutter build apk --debug
+
+redis
+docker run -d --name police-redis -p 6379:6379 redis:alpine
+

@@ -1,0 +1,107 @@
+# =========================================================
+# CADDYFILE - SPANDAN
+# =========================================================
+{
+	# Temporary while DNS/ACME not configured
+	auto_https disable_redirects
+
+	# Persist certificates/config
+	storage file_system {
+		root /data
+	}
+}
+
+# =========================================================
+# INTERNAL APP ROUTES
+# Frontend + Internal APIs + WebSockets
+# Accessible ONLY via localhost:2015 on host machine
+# =========================================================
+
+(app_routes) {
+	# Frontend build location
+	root * /data/frontend
+
+	# Compression
+	encode gzip zstd
+
+	# =====================================================
+	# STATIC CACHE RULES
+	# =====================================================
+
+	@static_immutable {
+		path_regexp ^/assets/.*\.(js|css|woff2|woff|ttf|eot)$
+	}
+
+	header @static_immutable Cache-Control "public, max-age=31536000, immutable"
+
+	@static {
+		path_regexp ^/.*\.(js|css|json|svg|png|jpg|jpeg|gif|ico|woff2|woff|ttf|eot)$
+	}
+
+	header @static Cache-Control "public, max-age=3600"
+
+	@html {
+		path_regexp ^/.*\.html$
+	}
+
+	header @html Cache-Control "public, max-age=0, must-revalidate"
+
+	# =====================================================
+	# INTERNAL API
+	# =====================================================
+
+	route {
+		@api {
+			path /api*
+		}
+
+		handle @api {
+			reverse_proxy http://backend:3000 {
+				health_uri /api/health
+				health_interval 10s
+				health_timeout 5s
+			}
+		}
+
+		# =====================================================
+		# WEBSOCKETS
+		# =====================================================
+
+		@ws {
+			path /ws*
+		}
+
+		handle @ws {
+			reverse_proxy http://backend:3000 {
+				transport http {
+					versions h1.1
+				}
+			}
+		}
+
+		# =====================================================
+		# SPA ROUTING
+		# =====================================================
+
+		try_files {path} /index.html
+
+		file_server
+	}
+
+	# =====================================================
+	# LOGGING
+	# =====================================================
+
+	log {
+		output stdout
+		format json
+	}
+}
+
+mmnct.in, spandan.app {
+	import app_routes
+}
+
+http://20.204.57.110, localhost {
+	import app_routes
+}

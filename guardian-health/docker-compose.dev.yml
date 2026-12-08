@@ -1,0 +1,189 @@
+services:
+  # Caddy reverse proxy and web server (only public-facing service)
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./CaddyfileDev:/etc/caddy/Caddyfile:ro
+      - frontend_dist:/data/frontend:ro
+      - caddy_data:/data
+    networks:
+      - public
+      - internal
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/api/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_completed_successfully
+
+  # Frontend builder (outputs static bundle to shared volume)
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: "no"
+    volumes:
+      - frontend_dist:/app/dist-volume
+    command: ["sh", "-c", "cp -R /app/dist/. /app/dist-volume/ && echo 'Frontend assets ready'"]
+
+  # Backend API (Hono/Bun) - Development with bind mounts
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - "3000"
+    ports:
+      - "3000:3000"  # Expose for development; Caddy will proxy in production
+    volumes:
+      - server_node_modules:/app/node_modules  # Mount named volume first to prevent overwrite
+      - ./server:/app
+    env_file:
+      - .env.docker
+      - server/.env.docker
+    command: ["bun", "run", "dev"]
+    networks:
+      - public
+      - internal
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "bun", "--eval", "const res = await fetch('http://localhost:3000/api/health').catch(e => ({status: 500})); process.exit(res.status === 200 ? 0 : 1);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # One-time DB init (migrate always, seed only when users table is empty)
+  db-init:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    restart: "no"
+    command: ["bun", "run", "db:init"]
+    env_file:
+      - .env.docker
+      - server/.env.docker
+    networks:
+      - internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # PostgreSQL database
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"  # Exposed for development
+    environment:
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    env_file:
+      - server/.env.docker
+    volumes:
+      - postgres_data_dev:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-spandan} -d ${POSTGRES_DB:-spandan}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # Observability Stack
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - internal
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:latest
+    volumes:
+      - ./observability/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - internal
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:latest
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./observability/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - internal
+    restart: unless-stopped
+    depends_on:
+      - loki
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3002:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-spandan_secure_grafana_2026}
+    volumes:
+      - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    networks:
+      - internal
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+      - loki
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    networks:
+      - internal
+    restart: unless-stopped
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks:
+      - internal
+    restart: unless-stopped
+
+volumes:
+  postgres_data_dev:
+  caddy_data:
+  frontend_dist:
+  server_node_modules:
+  prometheus_data:
+  loki_data:
+  grafana_data:
+
+networks:
+  public:
+    driver: bridge
+  internal:
+    driver: bridge

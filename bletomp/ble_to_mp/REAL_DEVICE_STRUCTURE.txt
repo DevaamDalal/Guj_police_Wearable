@@ -1,0 +1,123 @@
+// ============================================================================
+//  ESP32-C6 MINI BLE PROTOCOL & CONNECTION FLOW
+// ============================================================================
+
+----------------------------------------------------------------------------
+1. ROLES & HANDSHAKE
+----------------------------------------------------------------------------
+ESP32 (SERVER / PERIPHERAL):
+  - Advertises the Service UUID below.
+  - Waits for the Mobile App to initiate a connection.
+  - Once connected, it waits for the App to "Subscribe" (Enable Notifications).
+
+MOBILE APP (CLIENT / CENTRAL):
+  - Scans for devices.
+  - Connects and performs "Service Discovery".
+  - Subscribes to the Characteristic.
+  - Automatically requests an MTU update (512 bytes) to handle the 5s batches.
+
+----------------------------------------------------------------------------
+2. DAILY SECURITY HANDSHAKE
+----------------------------------------------------------------------------
+Every day, the Mobile App generates a unique token.
+Format: "AUTH:SNP-YYYYMMDD-XXXX"
+
+CONNECTION FLOW:
+1. Phone Connects to ESP32.
+2. Phone WRITES the Daily Token to the characteristic.
+3. Phone sets NOTIFICATIONS to ON.
+4. ESP32 should store this token in RAM and verify it before accepting commands.
+
+----------------------------------------------------------------------------
+3. DATA FORMAT: COMMA-SEPARATED VALUES (CSV)
+----------------------------------------------------------------------------
+Format: "Time_ms, HeartRate, SpO2, AccelX, AccelY, AccelZ, GyroX, GyroY, GyroZ, Temperature"
+
+Example: "1500,72.5,98.0,0.015,0.025,9.81,0.001,0.002,0.003,36.5"
+
+----------------------------------------------------------------------------
+4. FULL ESP32-C6 MINI ARDUINO SKETCH (NimBLE)
+----------------------------------------------------------------------------
+#include <NimBLEDevice.h>
+
+#define SERVICE_UUID        "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
+#define CHARACTERISTIC_UUID "beb5483e-36e1-4688-b7f5-ea07361b26a8"
+
+NimBLEServer* pServer;
+NimBLECharacteristic* pCharacteristic;
+bool deviceConnected = false;
+String activeDailyToken = ""; 
+
+class MyServerCallbacks: public NimBLEServerCallbacks {
+    void onConnect(NimBLEServer* pServer) {
+      deviceConnected = true;
+      Serial.println("App Connected");
+    };
+    void onDisconnect(NimBLEServer* pServer) {
+      deviceConnected = false;
+      activeDailyToken = ""; // Clear token on disconnect
+      Serial.println("App Disconnected");
+      NimBLEDevice::startAdvertising();
+    }
+};
+
+class MyCallbacks : public NimBLECharacteristicCallbacks {
+    void onWrite(NimBLECharacteristic* pChar) {
+        std::string value = pChar->getValue();
+        if (value.length() > 0) {
+            String input = String(value.c_str());
+            if (input.startsWith("AUTH:")) {
+                activeDailyToken = input.substring(5);
+                Serial.print("Handshake Received: ");
+                Serial.println(activeDailyToken);
+            }
+        }
+    }
+};
+
+void setup() {
+    Serial.begin(115200);
+    NimBLEDevice::init("SNP_OFFICER_C6");
+    pServer = NimBLEDevice::createServer();
+    pServer->setCallbacks(new MyServerCallbacks());
+    
+    NimBLEService* pService = pServer->createService(SERVICE_UUID);
+    pCharacteristic = pService->createCharacteristic(
+        CHARACTERISTIC_UUID,
+        NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::NOTIFY
+    );
+
+    pCharacteristic->setCallbacks(new MyCallbacks());
+    pService->start();
+    
+    NimBLEAdvertising* pAdvertising = NimBLEDevice::getAdvertising();
+    pAdvertising->addServiceUUID(SERVICE_UUID);
+    pAdvertising->setScanResponse(true);
+    pAdvertising->start();
+    Serial.println("BLE Ready. Waiting for app...");
+}
+
+void loop() {
+    if (deviceConnected && activeDailyToken != "") {
+        // GENERATE MOCK DATA (Replace with your sensors)
+        unsigned long now = millis();
+        float hr = 72.0 + (rand() % 10);
+        float spo2 = 98.0 + (rand() % 2);
+        float ax=0.1, ay=0.2, az=9.8, gx=0.0, gy=0.0, gz=0.0, temp=36.5;
+
+        char dataBuffer[128];
+        sprintf(dataBuffer, "%lu,%.1f,%.1f,%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.1f", 
+                now, hr, spo2, ax, ay, az, gx, gy, gz, temp);
+
+        pCharacteristic->setValue(dataBuffer);
+        pCharacteristic->notify();
+        
+        Serial.print("Sent: ");
+        Serial.println(dataBuffer);
+        
+        delay(1000); // 1-second transmission
+    } else if (deviceConnected && activeDailyToken == "") {
+        Serial.println("Waiting for Authentication Token from App...");
+        delay(2000);
+    }
+}

@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | Surat Police</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="/socket.io/socket.io.js"></script>
+    <!-- Leaflet for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Chart.js for Vitals Trend -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- CryptoJS for E2EE Decryption -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+</head>
+
+<body class="dashboard-body">
+
+    <!-- Sidebar -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-circle small">
+                <i class="fas fa-shield-alt"></i>
+            </div>
+            <span>Surat Police</span>
+        </div>
+
+        <ul class="nav-links">
+            <li class="active" id="navDash"><a href="#" onclick="showSection('dashboardSection')"><i
+                        class="fas fa-th-large"></i> <span data-i18n="nav_dashboard">Dashboard</span></a></li>
+            <li id="navStatus"><a href="#" onclick="showSection('officerStatusSection')"><i class="fas fa-signal"></i>
+                    <span data-i18n="nav_officer_status">Officer Status</span></a></li>
+            <li id="navDetails"><a href="#" onclick="showSection('officerDetailsSection')"><i
+                        class="fas fa-address-card"></i> <span data-i18n="nav_officer_details">Officer
+                        Details</span></a></li>
+            <li id="navLive"><a href="#" onclick="showSection('liveProfileSection')"><i class="fas fa-chart-line"></i>
+                    <span data-i18n="nav_live_profile">Live Profile</span></a></li>
+            <li id="navAI"><a href="#" onclick="showSection('aiBehaviorHubSection')"><i class="fas fa-brain"></i>
+                    <span data-i18n="nav_ai_hub">AI Behavioral Hub</span></a></li>
+            <li><a href="sql_explorer.html"><i class="fas fa-database"></i> <span data-i18n="nav_sql_hub">SQL Data
+                        Hub</span></a></li>
+            <li><a href="live_map.html"><i class="fas fa-map-marked-alt"></i> <span data-i18n="nav_live_map">Live Fleet
+                        Map</span></a></li>
+            <li><a href="public_feed.html" target="_blank"><i class="fas fa-satellite-dish" style="color:#22d3ee;"></i> <span style="color:#22d3ee; font-weight:700;">Public Live Feed</span></a></li>
+            <li><a href="#"><i class="fas fa-file-alt"></i> <span data-i18n="nav_reports">Reports</span></a></li>
+            <li class="spacer"></li>
+            <li><a href="index.html" onclick="logout()"><i class="fas fa-sign-out-alt"></i> <span
+                        data-i18n="nav_logout">Logout</span></a></li>
+        </ul>
+
+        <div class="connection-status">
+            <span class="dot"></span> Connected
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <header class="top-bar">
+            <h2 data-i18n="command_center">Command Center</h2>
+            <div style="display: flex; gap: 15px; align-items: center;">
+                <button class="btn-secondary" onclick="resetConnection()" style="padding: 8px 12px; font-size: 13px;">
+                    <i class="fas fa-sync-alt"></i> <span data-i18n="refresh_connection">Refresh Connection</span>
+                </button>
+                <div class="language-selector" style="margin-right: 10px;">
+                    <select id="langSelect" onchange="changeLanguage(this.value)"
+                        style="padding: 8px; border-radius: 6px; border: 1.1px solid #ddd; font-family: inherit; font-size: 13px; cursor: pointer; outline: none;">
+                        <option value="en">English</option>
+                        <option value="gu">ગુજરાતી</option>
+                    </select>
+                </div>
+                <div class="temp-selector" style="margin-right: 10px;">
+                    <select id="tempUnitSelect" onchange="changeTempUnit(this.value)"
+                        style="padding: 8px; border-radius: 6px; border: 1.1px solid #ddd; font-family: inherit; font-size: 13px; cursor: pointer; outline: none; background: #f8f9fa;">
+                        <option value="C">°C</option>
+                        <option value="F">°F</option>
+                    </select>
+                </div>
+                <div class="user-profile">
+                    <span data-i18n="admin_officer">Admin Officer</span>
+                    <div class="avatar">A</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- DASHBOARD VIEW -->
+        <div id="dashboardSection" class="view-section">
+            <!-- Stats Grid -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="icon-box blue"><i class="fas fa-users"></i></div>
+                    <div class="stat-info">
+                        <h3 data-i18n="total_officers">Total Officers</h3>
+                        <p id="totalOfficers">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon-box green"><i class="fas fa-check-circle"></i></div>
+                    <div class="stat-info">
+                        <h3 data-i18n="active_duty">Active Duty</h3>
+                        <p id="activeOfficers">0</p>
+                    </div>
+                </div>
+                <div class="stat-card" onclick="window.location.href='sql_explorer.html'"
+                    style="cursor:pointer; border: 1px dashed #6f42c1;">
+                    <div class="icon-box purple"><i class="fas fa-database"></i></div>
+                    <div class="stat-info">
+                        <h3 data-i18n="sql_explorer">SQL Explorer</h3>
+                        <p style="font-size: 12px; color: #6f42c1;" data-i18n="view_historical_data">View Historical
+                            Data</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Monitoring Grid -->
+            <section class="live-monitoring">
+                <div class="table-header">
+                    <h3><i class="fas fa-pulse"></i> <span data-i18n="live_vitals_header">Live Officer Vitals</span>
+                    </h3>
+                    <span class="live-indicator"><span class="dot pulse"></span> <span
+                            data-i18n="streaming_logic">Streaming Live Data</span></span>
+                </div>
+                <div id="liveVitalsGrid" class="vitals-grid">
+                    <!-- Live cards injected here -->
+                    <div class="no-data-msg">Waiting for incoming BLE data...</div>
+                </div>
+            </section>
+
+            <!-- Table Section -->
+            <section class="table-section glass-card">
+                <div class="table-header">
+                    <h3 data-i18n="registered_personnel">Registered Personnel</h3>
+                    <button class="btn-sm" onclick="fetchMembers()"><i class="fas fa-sync"></i> <span
+                            data-i18n="refresh">Refresh</span></button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th data-i18n="th_special_no">Special No</th>
+                            <th data-i18n="th_officer_name">Officer Name</th>
+                            <th data-i18n="th_rank">Rank</th>
+                            <th data-i18n="th_department">Department</th>
+                            <th data-i18n="th_contact">Contact</th>
+                            <th data-i18n="th_station">Station</th>
+                            <th data-i18n="th_status">Status</th>
+                            <th data-i18n="th_actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="memberTableBody">
+                        <tr>
+                            <td colspan="7" class="loading-text" data-i18n="loading_data">Loading Data...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- New SQL Section -->
+            <section class="table-section glass-card" style="margin-top: 30px; border-top: 4px solid #6f42c1;">
+                <div class="table-header">
+                    <h3><i class="fas fa-database"></i> <span data-i18n="recent_sql_bridge">Recent SQL Bridge
+                            Sessions</span></h3>
+                    <a href="sql_explorer.html" class="btn-sm"><i class="fas fa-external-link-alt"></i> <span
+                            data-i18n="full_explorer">Full Explorer</span></a>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th data-i18n="th_session_id">Session ID</th>
+                            <th data-i18n="th_officer">Officer</th>
+                            <th data-i18n="th_mac_address">MAC Address</th>
+                            <th data-i18n="th_auth_token">Auth Token</th>
+                            <th data-i18n="th_started_at">Started At</th>
+                            <th data-i18n="th_action">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recentSqlBody">
+                        <tr>
+                            <td colspan="6" class="loading-text" data-i18n="loading_sql">Loading SQL Records...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </div>
+
+        <!-- OFFICER STATUS VIEW -->
+        <div id="officerStatusSection" class="view-section" style="display: none;">
+            <div class="glass-card table-section">
+                <div class="table-header">
+                    <h3><i class="fas fa-signal"></i> <span data-i18n="officer_status_header">Field Duty Status</span>
+                    </h3>
+                    <div class="search-box">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="statusSearch" data-i18n-placeholder="search_placeholder"
+                            placeholder="Search by name or number..."
+                            onkeyup="filterSectionTable('statusSearch', 'officerStatusBody')">
+                    </div>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>HRPN</th>
+                            <th>Officer Name</th>
+                            <th>Dept & Rank</th>
+                            <th>Latest Update</th>
+                            <th>Duty Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="officerStatusBody">
+                        <!-- Populated via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- OFFICER DETAILS VIEW (MANAGEMENT) -->
+        <div id="officerDetailsSection" class="view-section" style="display: none;">
+            <div class="glass-card table-section">
+                <div class="table-header">
+                    <h3><i class="fas fa-users-cog"></i> <span data-i18n="officer_mgmt_header">Officer Management</span>
+                    </h3>
+                    <div style="display: flex; gap: 15px; align-items: center;">
+                        <button class="btn-primary" onclick="showModal('addOfficerModal')"
+                            style="padding: 10px 18px; font-size: 13px;">
+                            <i class="fas fa-user-plus"></i> <span data-i18n="btn_add_officer">Add New Officer</span>
+                        </button>
+                        <div class="search-box">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="mgmtSearch" data-i18n-placeholder="search_placeholder"
+                                placeholder="Search by name or number..."
+                                onkeyup="filterSectionTable('mgmtSearch', 'officerDetailsBody')">
+                        </div>
+                    </div>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>HRPN</th>
+                            <th>Officer Name</th>
+                            <th>Contact</th>
+                            <th>Email</th>
+                            <th>Dept & Rank</th>
+                            <th>Station</th>
+                            <th style="text-align: right;">Management</th>
+                        </tr>
+                    </thead>
+                    <tbody id="officerDetailsBody">
+                        <!-- Populated via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- LIVE PROFILE VIEW -->
+        <div id="liveProfileSection" class="view-section" style="display: none;">
+            <div class="glass-card">
+                <div class="table-header" style="margin-bottom: 30px;">
+                    <h3><i class="fas fa-pulse"></i> <span data-i18n="realtime_profile_header">Real-time Health
+                            Profile</span></h3>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <div class="search-box"
+                            style="width: 320px; border: 1.5px solid var(--accent); background: #fff;">
+                            <i class="fas fa-user-md" style="color: var(--accent);"></i>
+                            <select id="liveProfileSelector" onchange="selectLiveProfile(this.value)"
+                                style="border:none; background:transparent; width:100%; outline:none; padding: 10px; font-family: inherit; cursor: pointer; font-weight: 500;">
+                                <option value="" data-i18n="select_officer_placeholder">Select Officer to Monitor...
+                                </option>
+                            </select>
+                        </div>
+                        <input type="date" id="graphDatePicker"
+                            onchange="updateLiveProfileData(selectedLiveSessionId, true)"
+                            style="padding: 9px; border-radius: 8px; border: 1.5px solid var(--accent); font-family: inherit; font-size: 13px; cursor: pointer; outline: none; background: #fff; font-weight: 600; color: var(--accent);">
+                        <select id="graphTimeRange" onchange="updateLiveProfileData(selectedLiveSessionId, true)"
+                            style="padding: 10px; border-radius: 8px; border: 1.5px solid var(--accent); font-family: inherit; font-size: 13px; cursor: pointer; outline: none; background: #fff; font-weight: 600;">
+                            <option value="0">All / Last Known</option>
+                            <option value="0.166" selected>10 Min</option>
+                            <option value="0.5">30 Min</option>
+                            <option value="1">1 Hour</option>
+                            <option value="4">4 Hours</option>
+                            <option value="8">8 Hours</option>
+                            <option value="24">1 Day</option>
+                        </select>
+                        <select id="graphTempUnitSelect" onchange="changeGraphTempUnit(this.value)"
+                            style="padding: 10px; border-radius: 8px; border: 1.5px solid var(--accent); font-family: inherit; font-size: 13px; cursor: pointer; outline: none; background: #fff; font-weight: 600;">
+                            <option value="C">Graph: °C</option>
+                            <option value="F">Graph: °F</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="liveProfileContent" style="display: none;">
+                    <div class="stats-grid" style="margin-bottom:25px;">
+                        <div class="stat-card" style="border-bottom: 4px solid #ef4444;">
+                            <div class="icon-box blue"><i class="fas fa-heartbeat"></i></div>
+                            <div class="stat-info">
+                                <h3 data-i18n="heart_rate">Heart Rate</h3>
+                                <p id="lp_hr">0 <span
+                                        style="font-size:12px; color: var(--text-light); font-weight: 400;">bpm</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="stat-card" style="border-bottom: 4px solid #3b82f6;">
+                            <div class="icon-box green"><i class="fas fa-lungs"></i></div>
+                            <div class="stat-info">
+                                <h3 data-i18n="spo2">SpO2</h3>
+                                <p id="lp_spo2">0 <span
+                                        style="font-size:12px; color: var(--text-light); font-weight: 400;">%</span></p>
+                            </div>
+                        </div>
+                        <div class="stat-card" style="border-bottom: 4px solid #8e24aa;">
+                            <div class="icon-box purple"><i class="fas fa-thermometer-half"></i></div>
+                            <div class="stat-info">
+                                <h3 data-i18n="temperature">Temperature</h3>
+                                <p id="lp_temp">0 <span
+                                        style="font-size:12px; color: var(--text-light); font-weight: 400;">°C</span>
+                                </p>
+                            </div>
+                        </div>
+                        <!-- AI INSIGHTS CARD -->
+                        <div class="stat-card" style="border-bottom: 4px solid #fbbf24;">
+                            <div class="icon-box orange"><i class="fas fa-brain"></i></div>
+                            <div class="stat-info">
+                                <h3>AI: Activity</h3>
+                                <p id="lp_ai_activity" style="font-size:18px">Detecting...
+                                </p>
+                            </div>
+                        </div>
+                        <div class="stat-card" style="border-bottom: 4px solid #f87171;">
+                            <div class="icon-box red"><i class="fas fa-user-ninja"></i></div>
+                            <div class="stat-info">
+                                <h3>AI: Distraction</h3>
+                                <p id="lp_ai_distraction" style="font-size:18px">Normal
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card"
+                        style="height: 400px; padding: 20px; border: 1px solid #e2e8f0; background: #fff;">
+                        <canvas id="liveProfileChart"></canvas>
+                    </div>
+
+                    <!-- AI HEALTH INSIGHTS SUMMARY -->
+                    <div id="aiHealthInsightsCard" class="glass-card"
+                        style="margin-top: 20px; padding: 20px; border: 2px solid #cbd5e1; background: #f8fafc; border-radius: 12px; transition: all 0.3s ease;">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px;">
+                            <h3 style="color: #1e293b; margin: 0; font-size: 16px;"><i class="fas fa-brain"
+                                    style="color: #3b82f6; margin-right: 8px;"></i> AI Medical Intelligence</h3>
+                            <button onclick="refreshAIInsights()" class="btn-export"
+                                style="padding: 6px 15px; font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 5px;"
+                                id="aiRefreshBtn"><i class="fas fa-sync-alt"></i> Ask AI</button>
+                        </div>
+                        <div id="aiInsightContent" style="display: flex; flex-direction: column; gap: 12px;">
+                            <div
+                                style="padding: 20px; text-align: center; color: #64748b; font-style: italic; font-size: 14px;">
+                                Press 'Ask AI' to synthesize biometric streams and generate a protocol recommendation.
+                            </div>
+                        </div>
+                    </div>
+                    <p class="timestamp-small" id="lp_timestamp"
+                        style="margin-top: 15px; text-align: right; color: var(--text-muted);">Last updated: ---</p>
+                </div>
+
+                <div id="lp_no_selection" class="no-data-msg" style="margin-top:20px; padding: 80px;"
+                    data-i18n="lp_no_selection_msg">
+                    Please select an active officer from the dropdown to view live 10-minute trends.
+                </div>
+            </div>
+        </div>
+
+        <!-- AI BEHAVIORAL HUB VIEW -->
+        <div id="aiBehaviorHubSection" class="view-section" style="display: none;">
+            <div style="display: grid; grid-template-columns: 350px 1fr; gap: 20px;">
+                <!-- Left: AI Watchlist -->
+                <div class="glass-card" style="height: calc(100vh - 180px); overflow-y: auto; padding: 20px;">
+                    <h3 style="margin-bottom: 20px;"><i class="fas fa-eye"></i> Behavioral Watchlist</h3>
+                    <div id="aiWatchlistItems">
+                        <div style="padding: 20px; text-align: center; color: #999;">Waiting for AI feed...</div>
+                    </div>
+                </div>
+
+                <!-- Right: Analysis & Log -->
+                <div style="display: flex; flex-direction: column; gap: 20px; overflow-y: auto; height: calc(100vh - 180px);">
+
+                    <!-- Officer Selector + Run AI Button -->
+                    <div class="glass-card" style="padding: 18px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                            <div>
+                                <h3 style="margin:0 0 4px 0;"><i class="fas fa-user-ninja"></i> AI Diagnostic: <span id="aiActiveOfficerName">No Selection</span></h3>
+                                <p style="margin:0; font-size:12px; color:#64748b;">Live ONNX inference · distraction_model.onnx + full_dataset_wearable_model.onnx</p>
+                            </div>
+                            <div style="display:flex; gap:10px; align-items:center;">
+                                <select id="aiOfficerSelector" onchange="selectAIProfile(this.value)"
+                                    style="padding:9px 12px; border-radius:8px; border:1.5px solid var(--accent); font-family:inherit; font-size:13px; font-weight:600;">
+                                    <option value="">Select Officer...</option>
+                                </select>
+                                <button id="aiRunBtn" onclick="runOnnxPrediction()"
+                                    style="padding:9px 20px; background:linear-gradient(135deg,#3b82f6,#6366f1); color:#fff; border:none; border-radius:8px; font-weight:700; cursor:pointer; font-size:13px; white-space:nowrap;">
+                                    <i class="fas fa-brain"></i> Run AI Models
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MODEL 1: Cognitive Engagement (distraction_model.onnx) -->
+                    <div class="glass-card" style="padding: 20px; border-top: 4px solid #ef4444;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                            <h4 style="margin:0; font-size:15px;"><i class="fas fa-eye" style="color:#ef4444;"></i>&nbsp; Model 1: Cognitive Engagement
+                                <small style="color:#94a3b8; font-weight:400; margin-left:6px;">(distraction_model.onnx)</small></h4>
+                            <span id="cognitiveStatusBadge" style="padding:4px 14px; border-radius:20px; font-size:12px; font-weight:700; background:#e2e8f0; color:#475569;">—</span>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:14px;">
+                            <div style="background:#f0fdf4; border-radius:10px; padding:14px; border:1.5px solid #86efac; text-align:center;">
+                                <div style="font-size:20px; margin-bottom:4px;">🎯</div>
+                                <div style="font-size:10px; font-weight:700; color:#16a34a; text-transform:uppercase; letter-spacing:1px;">Focused</div>
+                                <div id="cog_focused_pct" style="font-size:24px; font-weight:800; color:#15803d; margin:4px 0;">—%</div>
+                                <div style="background:#dcfce7; height:6px; border-radius:3px; margin-top:6px; overflow:hidden;">
+                                    <div id="cog_focused_bar" style="height:100%; width:0%; background:#22c55e; border-radius:3px; transition:width 0.5s ease;"></div>
+                                </div>
+                            </div>
+                            <div style="background:#fefce8; border-radius:10px; padding:14px; border:1.5px solid #fde047; text-align:center;">
+                                <div style="font-size:20px; margin-bottom:4px;">😐</div>
+                                <div style="font-size:10px; font-weight:700; color:#ca8a04; text-transform:uppercase; letter-spacing:1px;">Normal</div>
+                                <div id="cog_normal_pct" style="font-size:24px; font-weight:800; color:#a16207; margin:4px 0;">—%</div>
+                                <div style="background:#fef9c3; height:6px; border-radius:3px; margin-top:6px; overflow:hidden;">
+                                    <div id="cog_normal_bar" style="height:100%; width:0%; background:#eab308; border-radius:3px; transition:width 0.5s ease;"></div>
+                                </div>
+                            </div>
+                            <div style="background:#fff1f2; border-radius:10px; padding:14px; border:1.5px solid #fca5a5; text-align:center;">
+                                <div style="font-size:20px; margin-bottom:4px;">😵</div>
+                                <div style="font-size:10px; font-weight:700; color:#dc2626; text-transform:uppercase; letter-spacing:1px;">Distracted</div>
+                                <div id="cog_distracted_pct" style="font-size:24px; font-weight:800; color:#b91c1c; margin:4px 0;">—%</div>
+                                <div style="background:#fee2e2; height:6px; border-radius:3px; margin-top:6px; overflow:hidden;">
+                                    <div id="cog_distracted_bar" style="height:100%; width:0%; background:#ef4444; border-radius:3px; transition:width 0.5s ease;"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:12px; color:#64748b; flex-wrap:wrap; gap:6px;">
+                            <span>Latest: <strong id="cog_latest_label">—</strong></span>
+                            <span>Dominant: <strong id="cog_dominant_label">—</strong></span>
+                            <span>Samples: <strong id="cog_sample_count">—</strong></span>
+                        </div>
+                    </div>
+
+                    <!-- MODEL 2: Officer State (wearable_model.onnx) -->
+                    <div class="glass-card" style="padding: 20px; border-top: 4px solid #8b5cf6;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                            <h4 style="margin:0; font-size:15px;"><i class="fas fa-heartbeat" style="color:#8b5cf6;"></i>&nbsp; Model 2: Officer State Prediction
+                                <small style="color:#94a3b8; font-weight:400; margin-left:6px;">(wearable_model.onnx)</small></h4>
+                            <span id="stateStatusBadge" style="padding:4px 14px; border-radius:20px; font-size:12px; font-weight:700; background:#e2e8f0; color:#475569;">—</span>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:14px;">
+                            <div style="background:#fff7ed; border-radius:10px; padding:14px; border:1.5px solid #fdba74; text-align:center;">
+                                <div style="font-size:20px; margin-bottom:4px;">😰</div>
+                                <div style="font-size:10px; font-weight:700; color:#ea580c; text-transform:uppercase; letter-spacing:1px;">Stress</div>
+                                <div id="state_stress_pct" style="font-size:24px; font-weight:800; color:#c2410c; margin:4px 0;">—%</div>
+                                <div style="background:#ffedd5; height:6px; border-radius:3px; margin-top:6px; overflow:hidden;">
+                                    <div id="state_stress_bar" style="height:100%; width:0%; background:#f97316; border-radius:3px; transition:width 0.5s ease;"></div>
+                                </div>
+                            </div>
+                            <div style="background:#eff6ff; border-radius:10px; padding:14px; border:1.5px solid #93c5fd; text-align:center;">
+                                <div style="font-size:20px; margin-bottom:4px;">🏃</div>
+                                <div style="font-size:10px; font-weight:700; color:#2563eb; text-transform:uppercase; letter-spacing:1px;">Physical</div>
+                                <div id="state_activity_pct" style="font-size:24px; font-weight:800; color:#1d4ed8; margin:4px 0;">—%</div>
+                                <div style="background:#dbeafe; height:6px; border-radius:3px; margin-top:6px; overflow:hidden;">
+                                    <div id="state_activity_bar" style="height:100%; width:0%; background:#3b82f6; border-radius:3px; transition:width 0.5s ease;"></div>
+                                </div>
+                            </div>
+                            <div style="background:#f0fdf4; border-radius:10px; padding:14px; border:1.5px solid #86efac; text-align:center;">
+                                <div style="font-size:20px; margin-bottom:4px;">🧘</div>
+                                <div style="font-size:10px; font-weight:700; color:#16a34a; text-transform:uppercase; letter-spacing:1px;">Focus</div>
+                                <div id="state_focus_pct" style="font-size:24px; font-weight:800; color:#15803d; margin:4px 0;">—%</div>
+                                <div style="background:#dcfce7; height:6px; border-radius:3px; margin-top:6px; overflow:hidden;">
+                                    <div id="state_focus_bar" style="height:100%; width:0%; background:#22c55e; border-radius:3px; transition:width 0.5s ease;"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:12px; color:#64748b; flex-wrap:wrap; gap:6px;">
+                            <span>Latest: <strong id="state_latest_label">—</strong></span>
+                            <span>Dominant: <strong id="state_dominant_label">—</strong></span>
+                        </div>
+                    </div>
+
+                    <!-- Cognitive Engagement Timeline Chart -->
+                    <div class="glass-card" style="padding: 20px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                            <h4 style="margin:0; font-size:14px;"><i class="fas fa-chart-area"></i> Cognitive Engagement Timeline</h4>
+                            <span style="font-size:11px; color:#94a3b8; background:#f1f5f9; padding:3px 10px; border-radius:12px;">0=Focused · 1=Normal · 2=Distracted</span>
+                        </div>
+                        <div style="height:200px; position:relative;">
+                            <canvas id="aiBehaviorTimelineChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- New Multi-Source Grid (LLM + Behavior Log + Survey) -->
+                    <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:16px;">
+                        <!-- Left Column: LLM & Survey -->
+                        <div style="display:flex; flex-direction:column; gap:16px;">
+                            <!-- LLM Medical Intelligence -->
+                            <div class="glass-card" style="padding: 18px;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                                    <h4 style="margin:0; font-size:14px;"><i class="fas fa-robot" style="color:#3b82f6;"></i> AI Biometric Synthesis</h4>
+                                    <button id="aiGroqRefreshBtn" onclick="refreshAIInsightsFromHub()"
+                                        style="padding:5px 12px; background:#3b82f6; color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:12px; font-weight:700;">
+                                        <i class="fas fa-sync-alt"></i> Ask AI
+                                    </button>
+                                </div>
+                                <div id="aiHubInsightContent" style="font-size:13px; color:#64748b; font-style:italic; min-height:60px; line-height:1.5;">
+                                    Synthesizing current vitals with field context...
+                                </div>
+                            </div>
+
+                            <!-- Subjective Field Survey -->
+                            <div class="glass-card" style="padding: 18px; border-left: 4px solid #10b981;">
+                                <h4 style="margin:0 0 10px 0; font-size:14px;"><i class="fas fa-clipboard-list" style="color:#10b981;"></i> Current Field Survey</h4>
+                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+                                    <select id="survey_fatigue" style="padding:8px; border-radius:6px; background:#f8fafc; border:1px solid #e2e8f0; font-size:12px;">
+                                        <option value="Normal">Fatigue: Normal</option>
+                                        <option value="Tired">Fatigue: Tired</option>
+                                        <option value="Exhausted">Fatigue: Exhausted</option>
+                                    </select>
+                                    <select id="survey_environment" style="padding:8px; border-radius:6px; background:#f8fafc; border:1px solid #e2e8f0; font-size:12px;">
+                                        <option value="Quiet">Env: Quiet</option>
+                                        <option value="Busy">Env: Busy/Active</option>
+                                        <option value="Critical">Env: Crisis/High Noise</option>
+                                    </select>
+                                </div>
+                                <div style="display:flex; gap:10px;">
+                                    <input type="text" id="survey_notes" placeholder="Additional observations..." 
+                                           style="flex:1; padding:8px; border-radius:6px; background:#f8fafc; border:1px solid #e2e8f0; font-size:12px;">
+                                    <button onclick="submitAiSurvey()" style="padding:8px 15px; background:#10b981; color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:12px;">Save</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Column: Behavior Log & Feedback -->
+                        <div style="display:flex; flex-direction:column; gap:16px;">
+                            <div class="glass-card" style="padding: 18px; flex:1;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                                    <h4 style="margin:0; font-size:14px;"><i class="fas fa-history"></i> Behavior Log</h4>
+                                    <div style="display:flex; gap:6px;">
+                                        <button class="btn-secondary" onclick="exportAiLog()" style="padding:4px 8px; font-size:11px;"><i class="fas fa-download"></i></button>
+                                        <button class="btn-secondary" onclick="clearAiLog()" style="padding:4px 8px; font-size:11px;"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </div>
+                                <div id="aiBehaviorLog"
+                                    style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; overflow-y:auto; max-height:160px; font-family:'Courier New',monospace; font-size:12px;">
+                                    <div style="color:#64748b;">[AI-CORE] Initializing Hub...</div>
+                                </div>
+                            </div>
+
+                            <!-- Feedback/Corrective Learning -->
+                            <div class="glass-card" style="padding: 15px; background: #fdf2f2; border: 1px solid #fee2e2;">
+                                <h4 style="margin:0 0 8px 0; font-size:13px;"><i class="fas fa-graduation-cap"></i> Prediction Feedback</h4>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <span style="font-size:11px; color:#475569;">Prediction accurate?</span>
+                                    <button onclick="submitAiFeedback('Correct')" style="background:#dcfce7; color:#166534; border:none; padding:4px 10px; border-radius:4px; font-size:11px; cursor:pointer;">Yes</button>
+                                    <button onclick="showFeedbackCorrection()" style="background:#fee2e2; color:#991b1b; border:none; padding:4px 10px; border-radius:4px; font-size:11px; cursor:pointer;">No</button>
+                                </div>
+                                <div id="feedbackCorrectionRow" style="display:none; margin-top:10px; flex-direction:column; gap:8px;">
+                                    <select id="correct_class_select" style="padding:6px; border-radius:4px; font-size:11px;">
+                                        <option value="Focused">Actually: Focused</option>
+                                        <option value="Normal">Actually: Normal</option>
+                                        <option value="Distracted">Actually: Distracted</option>
+                                    </select>
+                                    <button onclick="submitAiFeedback('Incorrect')" style="background:#3b82f6; color:#fff; border:none; padding:6px; border-radius:4px; font-size:11px; cursor:pointer;">Submit Correction</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Simulation Toolkit -->
+                    <div class="glass-card" style="border-top: 4px solid var(--accent); padding: 15px; margin-top: 16px;">
+                        <h4 style="margin-bottom:10px;"><i class="fas fa-vial"></i> AI Development Toolkit</h4>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <button class="btn-primary" onclick="runAiSimulation('Focus', 0.1, 'Focused')"
+                                style="background:#10b981; border:none; font-size:12px;"><i class="fas fa-brain"></i> Sim: Optimal Focus</button>
+                            <button class="btn-primary" onclick="runAiSimulation('Physical Activity', 0.5, 'Normal')"
+                                style="background:#4361ee; border:none; font-size:12px;"><i class="fas fa-running"></i> Sim: Field Activity</button>
+                            <button class="btn-primary" onclick="runAiSimulation('Stress', 0.9, 'Distracted')"
+                                style="background:#ef4444; border:none; font-size:12px;"><i class="fas fa-bolt"></i> Sim: High Stress Alert</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- OFFICER DETAIL MODAL -->
+    <div id="officerDetailModal" class="modal">
+        <div class="modal-content glass-card profile-detail-card">
+            <div class="modal-header">
+                <h3><i class="fas fa-id-card"></i> <span data-i18n="officer_profile_header">Officer Profile</span></h3>
+                <span class="close" onclick="closeModal('officerDetailModal')">&times;</span>
+            </div>
+            <div class="profile-layout">
+                <div class="profile-sidebar">
+                    <div class="profile-avatar" id="det_avatar_text">JD</div>
+                    <h2 id="det_name" data-i18n="loading">Loading...</h2>
+                    <span class="badge-tag purple" id="det_rank">Rank</span>
+                    <div class="duty-banner" id="det_duty_status">OFF DUTY</div>
+                </div>
+                <div class="profile-main">
+                    <div class="detail-grid">
+                        <div class="detail-item">
+                            <label><i class="fas fa-fingerprint"></i> <span data-i18n="th_special_no">Special No</span>
+                                (HRPN)</label>
+                            <span id="det_special_no">---</span>
+                        </div>
+                        <div class="detail-item">
+                            <label><i class="fas fa-building"></i> <span
+                                    data-i18n="th_department">Department</span></label>
+                            <span id="det_dept">---</span>
+                        </div>
+                        <div class="detail-item">
+                            <label><i class="fas fa-phone"></i> <span data-i18n="th_contact">Mobile</span></label>
+                            <span id="det_mobile">---</span>
+                        </div>
+                        <div class="detail-item">
+                            <label><i class="fas fa-envelope"></i> <span data-i18n="th_email">Email</span></label>
+                            <span id="det_email">---</span>
+                        </div>
+                        <div class="detail-item" style="grid-column: span 2;">
+                            <label><i class="fas fa-map-marked-alt"></i> <span data-i18n="assigned_station">Assigned
+                                    Station</span></label>
+                            <span id="det_address">---</span>
+                        </div>
+                    </div>
+
+                    <div class="vitals-snapshot" id="det_vitals_box" style="display: none;">
+                        <h4><i class="fas fa-heartbeat"></i> <span data-i18n="latest_live_vitals">Latest Live
+                                Vitals</span></h4>
+                        <div class="snapshot-grid">
+                            <div class="snap-item">
+                                <label data-i18n="heart_rate">Heart Rate</label>
+                                <span id="det_hr">-- bpm</span>
+                            </div>
+                            <div class="snap-item">
+                                <label data-i18n="spo2">Oxygen</label>
+                                <span id="det_spo2">-- %</span>
+                            </div>
+                        </div>
+                        <p class="timestamp-small" id="det_last_seen">Last updated at: ---</p>
+                    </div>
+
+                    <!-- Live Trend Graph Section -->
+                    <div id="det_graph_section" class="vitals-snapshot" style="display: none; margin-top: 20px;">
+                        <h4><i class="fas fa-chart-line"></i> <span data-i18n="live_trend_header">Live Vitals Trend
+                                (Last 10 Min)</span></h4>
+                        <div style="height: 250px; width: 100%;">
+                            <canvas id="vitalsTrendChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-primary" id="det_edit_btn" onclick="openEditFromProfile()">
+                    <i class="fas fa-edit"></i> Edit Profile
+                </button>
+                <button class="btn-secondary" onclick="closeModal('officerDetailModal')"
+                    data-i18n="close">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADD MEMBER MODAL -->
+    <div id="addOfficerModal" class="modal">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h3 data-i18n="register_officer_header">Register New Officer</h3>
+                <span class="close" onclick="closeModal('addOfficerModal')">&times;</span>
+            </div>
+            <form id="addMemberForm">
+                <div class="form-grid">
+                    <div class="input-group">
+                        <label data-i18n="full_name">Full Name</label>
+                        <input type="text" id="m_name" required placeholder="John Doe">
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="th_special_no">Special No (HRPN)</label>
+                        <input type="text" id="m_special" required placeholder="1234">
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="mobile">Mobile</label>
+                        <input type="tel" id="m_mobile" required placeholder="9876543210">
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="th_email">Email</label>
+                        <input type="email" id="m_email" required placeholder="officer@gov.in">
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="th_department">Dept ID</label>
+                        <input type="text" id="m_dept" required placeholder="DEPT-001">
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="th_rank">Officer Rank</label>
+                        <select id="m_position" required>
+                            <option value="" data-i18n="select_rank_placeholder">Select Rank...</option>
+                        </select>
+                    </div>
+                    <div class="input-group" style="grid-column: span 2;">
+                        <label data-i18n="assigned_station">Station Address</label>
+                        <input type="text" id="m_address" placeholder="Central Station">
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="closeModal('addOfficerModal')"
+                        data-i18n="cancel">Cancel</button>
+                    <button type="submit" class="btn-primary" data-i18n="btn_register">Register Officer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- EDIT MEMBER MODAL -->
+    <div id="editOfficerModal" class="modal">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h3>Edit Officer Details</h3>
+                <span class="close" onclick="closeModal('editOfficerModal')">&times;</span>
+            </div>
+            <form id="editMemberForm">
+                <input type="hidden" id="e_original_special">
+                <div class="form-grid">
+                    <div class="input-group">
+                        <label>Full Name</label>
+                        <input type="text" id="e_name" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Special No (HRPN)</label>
+                        <input type="text" id="e_special" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Mobile</label>
+                        <input type="tel" id="e_mobile" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Email</label>
+                        <input type="email" id="e_email" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Dept ID</label>
+                        <input type="text" id="e_dept" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Officer Rank</label>
+                        <select id="e_position" required>
+                            <option value="">Select Rank...</option>
+                        </select>
+                    </div>
+                    <div class="input-group" style="grid-column: span 2;">
+                        <label>Station Address</label>
+                        <input type="text" id="e_address">
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="closeModal('editOfficerModal')">Cancel</button>
+                    <button type="submit" class="btn-primary">Update Profile</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ROUTE MAP MODAL -->
+    <div id="routeMapModal" class="modal">
+        <div class="modal-content glass-card"
+            style="width: 80%; max-width: 1000px; height: 80vh; display: flex; flex-direction: column;">
+            <div class="modal-header">
+                <div>
+                    <h3 id="routeTitle">Officer Tracking Path</h3>
+                    <p id="routeSubtitle" style="font-size: 12px; color: var(--text-muted);"></p>
+                </div>
+                <span class="close" onclick="closeRouteModal()">&times;</span>
+            </div>
+            <div id="routeMap"
+                style="flex: 1; border-radius: 12px; overflow: hidden; margin-top: 15px; border: 1px solid var(--border-color); background: #f0f0f0; min-height: 400px;">
+            </div>
+            <div class="modal-actions" style="margin-top: 15px; justify-content: space-between; align-items: center;">
+                <span id="routeStats" style="font-size: 12px; color: var(--text-light);"></span>
+                <button type="button" class="btn-secondary" onclick="closeRouteModal()">Close Map</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="dashboard.js"></script>
+</body>
+
+</html>

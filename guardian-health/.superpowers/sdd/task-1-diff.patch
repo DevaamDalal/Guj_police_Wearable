@@ -1,0 +1,55 @@
+diff --git a/docker-compose.dev.yml b/docker-compose.dev.yml
+index b8abc9e..4747013 100644
+--- a/docker-compose.dev.yml
++++ b/docker-compose.dev.yml
+@@ -155,6 +155,23 @@ services:
+       - prometheus
+       - loki
+ 
++  node-exporter:
++    image: prom/node-exporter:latest
++    networks:
++      - internal
++    restart: unless-stopped
++
++  cadvisor:
++    image: gcr.io/cadvisor/cadvisor:latest
++    volumes:
++      - /:/rootfs:ro
++      - /var/run:/var/run:ro
++      - /sys:/sys:ro
++      - /var/lib/docker/:/var/lib/docker:ro
++    networks:
++      - internal
++    restart: unless-stopped
++
+ volumes:
+   postgres_data_dev:
+   caddy_data:
+diff --git a/docker-compose.yml b/docker-compose.yml
+index b54766e..ba8a204 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -151,6 +151,22 @@ services:
+       - prometheus
+       - loki
+ 
++  node-exporter:
++    image: prom/node-exporter:latest
++    networks:
++      - internal
++    restart: unless-stopped
++
++  cadvisor:
++    image: gcr.io/cadvisor/cadvisor:latest
++    volumes:
++      - /:/rootfs:ro
++      - /var/run:/var/run:ro
++      - /sys:/sys:ro
++      - /var/lib/docker/:/var/lib/docker:ro
++    networks:
++      - internal
++    restart: unless-stopped
+ # Named volumes for persistent data
+ volumes:
+   postgres_data:

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL Data Explorer | Surat Police</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .filter-bar {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .filter-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+        }
+
+        .filter-group select,
+        .filter-group input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .data-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .badge-sim {
+            background: #fff3cd;
+            color: #856404;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .badge-real {
+            background: #d4edda;
+            color: #155724;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body class="dashboard-body">
+    <!-- Sidebar -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-circle small"><i class="fas fa-shield-alt"></i></div>
+            <span>Surat Police</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="dashboard.html"><i class="fas fa-th-large"></i> Dashboard</a></li>
+            <li class="active"><a href="#"><i class="fas fa-database"></i> SQL Explorer</a></li>
+            <li><a href="#"><i class="fas fa-map-marked-alt"></i> Live Map</a></li>
+            <li class="spacer"></li>
+            <li><a href="index.html" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
+        </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <header class="top-bar">
+            <h2>SQL Data Explorer</h2>
+            <div class="user-profile">
+                <span>Database Admin</span>
+                <div class="avatar">DB</div>
+            </div>
+        </header>
+
+        <!-- Filters -->
+        <div class="filter-bar">
+            <div class="filter-group">
+                <label>View Type</label>
+                <select id="viewType" onchange="toggleView()">
+                    <option value="sessions">Bridge Sessions</option>
+                    <option value="readings">Sensor Readings (All)</option>
+                </select>
+            </div>
+            <div id="sessionFilter" class="filter-group">
+                <label>Session ID</label>
+                <input type="text" id="filterSession" placeholder="Enter session UUID...">
+            </div>
+            <button class="btn-primary" onclick="loadData()"><i class="fas fa-search"></i> Query Database</button>
+            <button class="btn-secondary" onclick="exportCSV()"><i class="fas fa-download"></i> Export SQL to
+                CSV</button>
+        </div>
+
+        <!-- SQL Table Section -->
+        <section class="table-section glass-card">
+            <div class="data-header">
+                <h3 id="tableTitle">Bridge Sessions</h3>
+                <span id="rowCount" style="font-size: 13px; color: #777;">Showing 0 records</span>
+            </div>
+            <div style="overflow-x: auto;">
+                <table class="data-table">
+                    <thead id="tableHead">
+                        <!-- Dynamic columns -->
+                    </thead>
+                    <tbody id="tableBody">
+                        <tr>
+                            <td colspan="10" class="loading-text">Select a view and click query...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Smart Server URL Detection
+        let SERVER_URL = localStorage.getItem('police_server_url');
+
+        // Auto-detect server URL from currently visited origin (Cloud, IP, or Domain)
+        if (window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
+            SERVER_URL = window.location.origin;
+            localStorage.setItem('police_server_url', SERVER_URL);
+        }
+
+        if (!SERVER_URL || SERVER_URL === "null" || SERVER_URL === "undefined") {
+            SERVER_URL = window.location.origin;
+            localStorage.setItem('police_server_url', SERVER_URL);
+        }
+
+        if (SERVER_URL) {
+            SERVER_URL = SERVER_URL.replace(/\/+$/, "");
+            if (window.location.protocol === 'https:' && SERVER_URL.startsWith('http:')) {
+                SERVER_URL = SERVER_URL.replace("http:", "https:");
+            }
+        }
+
+        // Helper for fetching with ngrok bypass
+        async function authedFetch(url, options = {}) {
+            if (!options.headers) options.headers = {};
+            options.headers['ngrok-skip-browser-warning'] = 'true';
+            return fetch(url, options);
+        }
+
+        // On Load: Check for URL params
+        window.onload = () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const sid = urlParams.get('session_id');
+            const type = urlParams.get('type');
+
+            if (sid) {
+                document.getElementById('viewType').value = 'readings';
+                document.getElementById('filterSession').value = sid;
+                toggleView();
+                loadData();
+            } else if (type) {
+                document.getElementById('viewType').value = type;
+                toggleView();
+                loadData();
+            }
+        };
+
+        function toggleView() {
+            const type = document.getElementById('viewType').value;
+            document.getElementById('tableTitle').innerText = type === 'sessions' ? 'Bridge Sessions' : 'Sensor Readings';
+            document.getElementById('sessionFilter').style.display = type === 'sessions' ? 'none' : 'flex';
+        }
+
+        async function loadData() {
+            const type = document.getElementById('viewType').value;
+            const sessionId = document.getElementById('filterSession').value;
+            const tbody = document.getElementById('tableBody');
+            const thead = document.getElementById('tableHead');
+
+            tbody.innerHTML = '<tr><td colspan="10" class="loading-text"><i class="fas fa-spinner fa-spin"></i> Fetching SQL Data...</td></tr>';
+
+            try {
+                let url = `${SERVER_URL}/api/sql-explorer?type=${type}`;
+                if (sessionId) url += `&session_id=${sessionId}`;
+
+                const res = await authedFetch(url);
+                if (!res.ok) throw new Error("Server responded with error");
+
+                const data = await res.json();
+
+                document.getElementById('rowCount').innerText = `Showing ${data.length} records`;
+
+                if (data.length === 0) {
+                    console.warn(`SQL Explorer: No results returned for ${type} (Session: ${sessionId || 'All'})`);
+                    tbody.innerHTML = `<tr><td colspan="10" style="padding:40px; color:#666;">
+                        <i class="fas fa-database" style="font-size:30px; margin-bottom:10px;"></i><br>
+                        No records found in database for this query.<br>
+                        <small style="color:#999">Try selecting 'Bridge Sessions' to see active sessions first.</small>
+                    </td></tr>`;
+                    return;
+                }
+
+                console.log(`SQL Explorer: Loaded ${data.length} records for ${type}`);
+
+                // Dynamic Header
+                const columns = Object.keys(data[0]);
+                thead.innerHTML = `<tr>${columns.map(c => `<th>${c.replace(/_/g, ' ')}</th>`).join('')}</tr>`;
+
+                // Dynamic Body
+                tbody.innerHTML = data.map(row => `
+                    <tr>
+                        ${columns.map(col => {
+                    let val = row[col];
+                    if (col === 'session_id') {
+                        if (type === 'sessions') {
+                            return `<td style="font-family:monospace; font-size:10px;"><a href="sql_explorer.html?session_id=${encodeURIComponent(val)}">${val}</a></td>`;
+                        }
+                        return `<td style="font-family:monospace; font-size:10px;">${val}</td>`;
+                    }
+                    if (col === 'mac_address' && val === 'SIMULATED') return `<td><span class="badge-sim">SIMULATOR</span></td>`;
+                    if (col === 'mac_address' && val !== 'SIMULATED') return `<td><span class="badge-real">${val}</span></td>`;
+                    return `<td>${val === null ? '-' : val}</td>`;
+                }).join('')}
+                    </tr>
+                `).join('');
+
+            } catch (e) {
+                console.error("SQL Explorer Error:", e);
+                tbody.innerHTML = `<tr><td colspan="10" class="error-text">
+                    <i class="fas fa-exclamation-triangle"></i> Failed to connect to SQL API.<br>
+                    <small>${e.message}</small>
+                </td></tr>`;
+            }
+        }
+
+        function exportCSV() {
+            const type = document.getElementById('viewType').value;
+            window.open(`${SERVER_URL}/api/export-sql?type=${type}`, '_blank');
+        }
+
+        function logout() {
+            localStorage.removeItem('admin_token');
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+
+</html>

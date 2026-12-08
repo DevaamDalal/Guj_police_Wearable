@@ -1,0 +1,210 @@
+diff --git a/server/index.ts b/server/index.ts
+index 51cf5e6..285afe3 100644
+--- a/server/index.ts
++++ b/server/index.ts
+@@ -14,6 +14,7 @@ import devicesRoutes from "./routes/devices-routes";
+ import personnelRoutes from "./routes/personnel-routes";
+ import transfersRoutes from "./routes/transfers-routes";
+ import usersRoutes from "./routes/users-routes";
++import statsRoutes from "./routes/stats-routes";
+ import {
+     sendOtpController,
+     loginController,
+@@ -71,6 +72,7 @@ app.route("/api/users", usersRoutes);
+ app.get("/api/openapi.json", (c) => c.json(openApiSpec));
+ app.get("/api/docs", swaggerUI({ url: "/api/openapi.json" }));
+ 
++app.route("/api/stats", statsRoutes);
+ app.notFound((c) => c.json({ error: "Not found" }, 404));
+ 
+ app.onError((error, c) => {
+diff --git a/server/routes/stats-routes.ts b/server/routes/stats-routes.ts
+new file mode 100644
+index 0000000..091b14a
+--- /dev/null
++++ b/server/routes/stats-routes.ts
+@@ -0,0 +1,41 @@
++import { Hono } from "hono";
++import { db } from "../lib/db";
++import { devices, healthLogs, userDevices } from "../lib/schema";
++import { eq, and, gte, lt } from "drizzle-orm";
++
++const statsRoutes = new Hono();
++
++statsRoutes.get("/", async (c) => {
++    const authHeader = c.req.header("x-debug-auth");
++    if (authHeader !== "CSE:Stats") return c.json({ error: "Unauthorized" }, 401);
++
++    const watchid = c.req.query("watchid");
++    const dateStr = c.req.query("date");
++    if (!watchid || !dateStr) return c.json({ error: "Missing params" }, 400);
++
++    const start = new Date(dateStr);
++    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
++
++    // Join device -> user_device -> healthLogs
++    const data = await db.select({
++        timestamp: healthLogs.timestamp,
++        pulse: healthLogs.pulse,
++        spo2: healthLogs.spo2,
++        temperature: healthLogs.temperature,
++    })
++    .from(healthLogs)
++    .innerJoin(userDevices, eq(healthLogs.userId, userDevices.userId))
++    .innerJoin(devices, eq(userDevices.deviceId, devices.deviceId))
++    .where(
++        and(
++            eq(devices.serialNo, watchid),
++            gte(healthLogs.timestamp, start),
++            lt(healthLogs.timestamp, end)
++        )
++    )
++    .orderBy(healthLogs.timestamp);
++
++    return c.json(data);
++});
++
++export default statsRoutes;
+diff --git a/src/App.tsx b/src/App.tsx
+index 3415458..1d26c74 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -16,6 +16,7 @@ import OfficerDirectoryPage from "./pages/OfficerDirectoryPage";
+ import OfficerDetailPage from "./pages/OfficerDetailPage";
+ import Alerts from "./pages/Alerts";
+ import NotFound from "./pages/NotFound";
++import StatsDashboard from "./pages/StatsDashboard";
+ 
+ const queryClient = new QueryClient({
+   defaultOptions: {
+@@ -52,6 +53,7 @@ const AppRoutes = () => {
+       <Route path="/officers" element={<ProtectedRoute><OfficerDirectoryPage /></ProtectedRoute>} />
+         <Route path="/officer/:id" element={<ProtectedRoute><OfficerDetailPage /></ProtectedRoute>} />
+       <Route path="/alerts" element={<ProtectedRoute><Alerts /></ProtectedRoute>} />
++      <Route path="/stats" element={<StatsDashboard />} />
+       <Route path="*" element={<NotFound />} />
+     </Routes>
+   );
+diff --git a/src/pages/StatsDashboard.tsx b/src/pages/StatsDashboard.tsx
+new file mode 100644
+index 0000000..a0bcebb
+--- /dev/null
++++ b/src/pages/StatsDashboard.tsx
+@@ -0,0 +1,117 @@
++import { useState } from "react";
++import { Button } from "@/components/ui/button";
++import { Input } from "@/components/ui/input";
++import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
++import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
++
++export default function StatsDashboard() {
++  const [auth, setAuth] = useState(sessionStorage.getItem("statsAuth") === "true");
++  const [user, setUser] = useState("");
++  const [pass, setPass] = useState("");
++
++  const [date, setDate] = useState("");
++  const [watchId, setWatchId] = useState("");
++  const [data, setData] = useState<any[] | null>(null);
++
++  const handleLogin = (e: React.FormEvent) => {
++    e.preventDefault();
++    if (user === "CSE" && pass === "Stats") {
++      sessionStorage.setItem("statsAuth", "true");
++      setAuth(true);
++    } else {
++      alert("Invalid credentials");
++    }
++  };
++
++  const fetchData = async (e: React.FormEvent) => {
++    e.preventDefault();
++    const res = await fetch(`/api/stats?watchid=${watchId}&date=${date}`, {
++      headers: { "x-debug-auth": "CSE:Stats" }
++    });
++    if (res.ok) {
++      const json = await res.json();
++      setData(json);
++    } else {
++      alert("Error fetching data");
++    }
++  };
++
++  if (!auth) {
++    return (
++      <div className="flex h-screen items-center justify-center p-4">
++        <Card className="w-full max-w-sm">
++          <CardHeader><CardTitle>Debug Access</CardTitle></CardHeader>
++          <CardContent>
++            <form onSubmit={handleLogin} className="space-y-4">
++              <Input placeholder="Username" value={user} onChange={e => setUser(e.target.value)} />
++              <Input type="password" placeholder="Password" value={pass} onChange={e => setPass(e.target.value)} />
++              <Button type="submit" className="w-full">Unlock</Button>
++            </form>
++          </CardContent>
++        </Card>
++      </div>
++    );
++  }
++
++  return (
++    <div className="p-4 space-y-6 max-w-4xl mx-auto">
++      <Card>
++        <CardHeader><CardTitle>Tedious Data Query</CardTitle></CardHeader>
++        <CardContent>
++          <form onSubmit={fetchData} className="flex gap-4 items-end">
++            <div>
++              <label className="text-sm font-medium">Exact Date</label>
++              <Input type="date" required value={date} onChange={e => setDate(e.target.value)} />
++            </div>
++            <div>
++              <label className="text-sm font-medium">Watch Serial</label>
++              <Input required value={watchId} onChange={e => setWatchId(e.target.value)} />
++            </div>
++            <Button type="submit">Fetch</Button>
++          </form>
++        </CardContent>
++      </Card>
++      
++      {data && (
++        <Card>
++          <CardHeader><CardTitle>Results ({data.length} records)</CardTitle></CardHeader>
++          <CardContent className="space-y-8">
++             <div className="h-64">
++               <h3 className="mb-2 font-medium">Pulse</h3>
++               <ResponsiveContainer width="100%" height="100%">
++                 <LineChart data={data}>
++                   <XAxis dataKey="timestamp" tickFormatter={(t) => new Date(t).toLocaleTimeString()} />
++                   <YAxis />
++                   <Tooltip labelFormatter={(t) => new Date(t).toLocaleTimeString()} />
++                   <Line type="monotone" dataKey="pulse" stroke="#ef4444" />
++                 </LineChart>
++               </ResponsiveContainer>
++             </div>
++             <div className="h-64">
++               <h3 className="mb-2 font-medium">SpO2</h3>
++               <ResponsiveContainer width="100%" height="100%">
++                 <LineChart data={data}>
++                   <XAxis dataKey="timestamp" tickFormatter={(t) => new Date(t).toLocaleTimeString()} />
++                   <YAxis domain={['auto', 'auto']} />
++                   <Tooltip labelFormatter={(t) => new Date(t).toLocaleTimeString()} />
++                   <Line type="monotone" dataKey="spo2" stroke="#3b82f6" />
++                 </LineChart>
++               </ResponsiveContainer>
++             </div>
++             <div className="h-64">
++               <h3 className="mb-2 font-medium">Temperature</h3>
++               <ResponsiveContainer width="100%" height="100%">
++                 <LineChart data={data}>
++                   <XAxis dataKey="timestamp" tickFormatter={(t) => new Date(t).toLocaleTimeString()} />
++                   <YAxis domain={['auto', 'auto']} />
++                   <Tooltip labelFormatter={(t) => new Date(t).toLocaleTimeString()} />
++                   <Line type="monotone" dataKey="temperature" stroke="#f59e0b" />
++                 </LineChart>
++               </ResponsiveContainer>
++             </div>
++          </CardContent>
++        </Card>
++      )}
++    </div>
++  );
++}

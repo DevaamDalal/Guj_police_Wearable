@@ -1,0 +1,15 @@
+node_modules/
+.vscode/
+android/
+ios/
+build/
+.env
+*.zip
+*.apk
+*.msi
+*.exe
+*.db
+*.db-shm
+*.db-wal
+server/logs/
+__pycache__/

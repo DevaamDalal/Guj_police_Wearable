@@ -1,0 +1,56 @@
+name: ble_bridge_app
+description: A new Flutter project.
+publish_to: 'none'
+version: 1.0.3+4
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+
+  sqflite: ^2.3.3+1
+  path: ^1.9.1
+  flutter_background_service: ^5.0.0
+  wakelock_plus: ^1.2.8
+  vibration: ^2.0.1
+  flutter_local_notifications: ^17.2.2
+  firebase_core: ^3.0.0
+  firebase_auth: ^5.1.0
+  
+  flutter:
+    sdk: flutter
+  # The Bluetooth library you are using
+  flutter_blue_plus: ^1.30.0
+  geolocator: ^13.0.1
+  intl: ^0.19.0
+  # Permission handler is highly recommended for BLE
+  permission_handler: ^11.0.0
+  shared_preferences: ^2.2.0
+  http: ^1.2.1
+  path_provider: ^2.1.5
+  encrypt: ^5.0.3
+  socket_io_client: ^3.1.4
+  web_socket_channel: ^3.0.3
+  dart_jsonwebtoken: ^3.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+  flutter_launcher_icons: ^0.13.1
+
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: true
+  image_path: "assets/emblem_padded.png"
+  remove_alpha_ios: true
+  adaptive_icon_background: "#ffffff"
+  adaptive_icon_foreground: "assets/emblem_padded.png"
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/lang/
+    - assets/emblem.png
+

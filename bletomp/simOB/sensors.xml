@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Service uuid="4fafc201-1fb5-459e-8fcc-c5c9c331914b" name="Sensor System">
+    <Characteristic uuid="beb5483e-36e1-4688-b7f5-ea07361b26a8" name="60 Sensor Array">
+        <Properties>
+            <Read Mandatory="true" />
+            <Notify Mandatory="true" />
+        </Properties>
+        <Value>
+            <Field name="S1"><Format>uint16</Format></Field>
+            <Field name="S2"><Format>uint16</Format></Field>
+            <Field name="S3"><Format>uint16</Format></Field>
+            <Field name="S60"><Format>uint16</Format></Field>
+        </Value>
+    </Characteristic>
+</Service>

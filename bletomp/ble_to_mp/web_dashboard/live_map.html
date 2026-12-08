@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Fleet Tracking | Surat Police</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Leaflet Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        .map-wrapper {
+            display: flex;
+            height: calc(100vh - 120px);
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+
+        #liveFleetMap {
+            flex: 1;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .map-sidebar {
+            width: 320px;
+            background: #f8fafc;
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .map-sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+            background: white;
+        }
+
+        .map-sidebar-header h3 {
+            margin: 0;
+            font-size: 16px;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .officer-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .officer-item {
+            background: white;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .officer-item:hover {
+            border-color: var(--accent);
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .officer-item.active-focus {
+            border-color: var(--accent);
+            background: rgba(67, 97, 238, 0.05);
+        }
+
+        .officer-avatar {
+            width: 40px;
+            height: 40px;
+            background: #e2e8f0;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: var(--primary);
+            flex-shrink: 0;
+        }
+
+        .officer-mini-info {
+            flex: 1;
+        }
+
+        .officer-mini-info h4 {
+            margin: 0;
+            font-size: 14px;
+        }
+
+        .officer-mini-info p {
+            margin: 2px 0 0;
+            font-size: 11px;
+            color: var(--text-light);
+        }
+
+        .officer-marker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: white;
+            border: 2px solid white;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+            padding: 5px;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .officer-marker i {
+            font-size: 18px;
+        }
+
+        .marker-healthy {
+            color: #22c55e;
+            border-color: #22c55e;
+        }
+
+        .marker-critical {
+            color: #ef4444;
+            border-color: #ef4444;
+            animation: pulse-red 2s infinite;
+        }
+
+        .marker-highlight {
+            transform: scale(1.5);
+            z-index: 1000 !important;
+            border-color: var(--accent) !important;
+            box-shadow: 0 0 20px var(--accent) !important;
+        }
+
+        @keyframes pulse-red {
+            0% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+
+            70% {
+                box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+    </style>
+</head>
+
+<body class="dashboard-body">
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-circle small"><i class="fas fa-shield-alt"></i></div>
+            <span>Surat Police</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="dashboard.html"><i class="fas fa-chart-line"></i> Dashboard</a></li>
+            <li><a href="sql_explorer.html"><i class="fas fa-database"></i> SQL Data Hub</a></li>
+            <li class="active"><a href="#"><i class="fas fa-map-marked-alt"></i> Live Fleet Map</a></li>
+            <li class="spacer"></li>
+            <li><a href="index.html"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
+        </ul>
+    </nav>
+
+    <main class="main-content">
+        <header class="top-bar">
+            <h2>Live Fleet Tracking</h2>
+            <div id="fleetStatus" class="live-indicator">
+                <span class="dot pulse"></span> <span id="activeCount">0</span> Officers Online
+            </div>
+        </header>
+
+        <section class="map-wrapper">
+            <div id="liveFleetMap"></div>
+            <div class="map-sidebar">
+                <div class="map-sidebar-header">
+                    <h3><i class="fas fa-users"></i> Online Personnel</h3>
+                </div>
+                <div id="officerList" class="officer-list">
+                    <div class="no-data-msg" style="padding: 20px; text-align: center; color: #94a3b8;">
+                        Waiting for live officers...
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        let SERVER_URL = localStorage.getItem('police_server_url') || "";
+        let fleetMap = null;
+        let officerMarkers = {}; // key: session_id, val: marker object
+        let officerPaths = {};   // key: session_id, val: polyline object
+        let currentFocusedSid = null;
+
+        // --- E2EE DECRYPTION LAYER ---
+        const E2EE_KEY = CryptoJS.enc.Utf8.parse('POLICE_DATA_HUB_SECURE_KEY_12345');
+        const E2EE_IV = CryptoJS.enc.Utf8.parse('PDH_SECURE_IV_12');
+
+        function decryptSample(sampleStr) {
+            if (!sampleStr || !sampleStr.startsWith('e2e:')) return sampleStr;
+            try {
+                const ciphertext = sampleStr.substring(4);
+                const decrypted = CryptoJS.AES.decrypt(ciphertext, E2EE_KEY, {
+                    iv: E2EE_IV,
+                    mode: CryptoJS.mode.CBC,
+                    padding: CryptoJS.pad.Pkcs7
+                });
+                return decrypted.toString(CryptoJS.enc.Utf8);
+            } catch (e) {
+                console.error("Decryption Failed", e);
+                return "ERROR,0,0,0,0,0,0,0,0,0";
+            }
+        }
+
+        // Initialize Map
+        function initMap() {
+            fleetMap = L.map('liveFleetMap').setView([21.1702, 72.8311], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap',
+                maxZoom: 19
+            }).addTo(fleetMap);
+        }
+
+        async function updateFleet() {
+            try {
+                const res = await fetch(`${SERVER_URL}/api/live-status`, {
+                    headers: { 'ngrok-skip-browser-warning': 'true' }
+                });
+                const liveData = await res.json();
+
+                const activeSids = Object.keys(liveData);
+                document.getElementById('activeCount').innerText = activeSids.length;
+
+                renderOfficerSidebar(liveData);
+
+                // Remove officers who went offline
+                Object.keys(officerMarkers).forEach(sid => {
+                    if (!liveData[sid]) {
+                        fleetMap.removeLayer(officerMarkers[sid]);
+                        if (officerPaths[sid]) fleetMap.removeLayer(officerPaths[sid]);
+                        delete officerMarkers[sid];
+                        delete officerPaths[sid];
+                        if (currentFocusedSid === sid) currentFocusedSid = null;
+                    }
+                });
+
+                // Update/Add markers
+                for (const sid in liveData) {
+                    const officer = liveData[sid];
+                    const lat = officer.location.lat;
+                    const lng = officer.location.lng;
+
+                    if (lat === 0 || lng === 0) continue;
+
+                    const isCritical = officer.status === 'CRITICAL';
+                    const markerColorClass = isCritical ? 'marker-critical' : 'marker-healthy';
+                    const highlightClass = (currentFocusedSid === sid) ? 'marker-highlight' : '';
+
+                    if (!officerMarkers[sid]) {
+                        // Create New
+                        const icon = L.divIcon({
+                            className: `officer-marker ${markerColorClass} ${highlightClass}`,
+                            html: `<i class="fas fa-person-walking"></i>`,
+                            iconSize: [30, 30]
+                        });
+                        officerMarkers[sid] = L.marker([lat, lng], { icon }).addTo(fleetMap);
+                        const decryptedSample = decryptSample(officer.latest_sample || "");
+                        officerMarkers[sid].bindPopup(`<b>${officer.officer_name}</b><br>${officer.dept_id}<br>Vitals: ${decryptedSample}`);
+
+                        // Start path tracking for this live session
+                        officerPaths[sid] = L.polyline([[lat, lng]], { color: isCritical ? '#dc3545' : '#6f42c1', weight: 3, opacity: 0.6 }).addTo(fleetMap);
+                    } else {
+                        // Update Existing
+                        officerMarkers[sid].setLatLng([lat, lng]);
+
+                        // Update Icon class (for highlight/critical status)
+                        const el = officerMarkers[sid].getElement();
+                        if (el) {
+                            el.className = `leaflet-marker-icon officer-marker ${markerColorClass} ${highlightClass} leaflet-zoom-animated leaflet-interactive`;
+                        }
+
+                        const pathCoords = officerPaths[sid].getLatLngs();
+                        const lastPoint = pathCoords[pathCoords.length - 1];
+                        if (!lastPoint || Math.abs(lastPoint.lat - lat) > 0.0001 || Math.abs(lastPoint.lng - lng) > 0.0001) {
+                            officerPaths[sid].addLatLng([lat, lng]);
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error("Fleet update failed", e);
+            }
+        }
+
+        function renderOfficerSidebar(liveData) {
+            const listContainer = document.getElementById('officerList');
+            const sids = Object.keys(liveData);
+
+            if (sids.length === 0) {
+                listContainer.innerHTML = '<div class="no-data-msg" style="padding: 20px; text-align: center; color: #94a3b8;">Waiting for live officers...</div>';
+                return;
+            }
+
+            // Preservation of scroll position or minimal diffing would be better, but for now simple rebuild
+            let html = '';
+            sids.forEach(sid => {
+                const o = liveData[sid];
+                const initials = o.officer_name.split(' ').map(n => n[0]).join('').toUpperCase();
+                const activeClass = (currentFocusedSid === sid) ? 'active-focus' : '';
+
+                html += `
+                    <div class="officer-item ${activeClass}" onclick="focusOfficer('${sid}')">
+                        <div class="officer-avatar">${initials}</div>
+                        <div class="officer-mini-info">
+                            <h4>${o.officer_name}</h4>
+                            <p>${o.dept_id} | ${o.status || 'Active'}</p>
+                        </div>
+                        <i class="fas fa-chevron-right" style="color: #cbd5e1; font-size: 12px;"></i>
+                    </div>
+                `;
+            });
+            listContainer.innerHTML = html;
+        }
+
+        function focusOfficer(sid) {
+            currentFocusedSid = sid;
+            const marker = officerMarkers[sid];
+            if (marker) {
+                const latLng = marker.getLatLng();
+                fleetMap.flyTo(latLng, 16, { animate: true, duration: 1 });
+                marker.openPopup();
+
+                // Immediate UI update for the list
+                const items = document.querySelectorAll('.officer-item');
+                items.forEach(i => i.classList.remove('active-focus'));
+                // Sidebar re-render will happen next updateFleet cycle, 
+                // but we can force updateFleet or just highlight locally if needed.
+                updateFleet();
+            }
+        }
+
+        window.onload = () => {
+            initMap();
+            updateFleet();
+            setInterval(updateFleet, 3000);
+        };
+    </script>
+</body>
+
+</html>

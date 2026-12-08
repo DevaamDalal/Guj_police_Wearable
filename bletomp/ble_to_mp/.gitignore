@@ -1,0 +1,42 @@
+# ========================
+# SECURITY: NEVER COMMIT THESE
+# ========================
+server/.env
+server/*.db
+server/*.db-shm
+server/*.db-wal
+server/*.db.corrupt
+server/spandan-3258a-firebase-adminsdk-*.json
+server/firebase-service-account.json
+server/members.json
+server/sensor_data.csv
+server/logs/
+
+# Tunnel credentials & binaries
+server/cloudflared-windows-amd64.msi
+server/cloudflared.exe
+
+# Node modules
+server/node_modules/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Build outputs
+mobA/.dart_tool/
+mobA/build/
+mobile_app/.dart_tool/
+mobile_app/build/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Backup SQL dumps (may contain PII)
+*.sql
+*.zip
+
+*.apk
+guardian-health/
+

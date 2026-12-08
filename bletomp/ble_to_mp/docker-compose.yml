@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  police-hub:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: police-hub-server
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      - REDIS_HOST=redis
+      - NODE_ENV=production
+    depends_on:
+      - redis
+    volumes:
+      - ./server/logs:/app/logs
+      - ./server/snp_database.db:/app/snp_database.db
+      - ./server/members.json:/app/members.json
+      - ./web_dashboard:/web_dashboard # Mapped to parent-level dashboard
+
+  redis:
+    image: redis:alpine
+    container_name: police-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:
